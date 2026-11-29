@@ -1,51 +1,97 @@
-# Python
+# Python virtual environments
 .venv/
+.venv-*/
+**/.venv/
+**/.venv-*/
+
+# Python bytecode and build artifacts
 __pycache__/
 *.py[cod]
 *.so
+*.egg-info/
+build/
+dist/
+
+# Python tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
 
 # Environment / local configuration
 .env
 .env.*
+!.env.example
 
-# Training outputs
-runs/
+# Node / frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+.vite/
 
-# Model weights / exported models
-models/*.pt
-models/*.onnx
-*.pt
-*.onnx
-
-# Processed dataset images and labels
-datasets/pavement/images/
-datasets/pavement/labels/
-
-# Dataset caches
+# Logs and temporary files
+logs/
+*.log
+tmp/
+temp/
+.tmp/
+.cache/
 *.cache
 
-# Large downloaded archives
+# IDE / editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Model weights and exported models (provide locally)
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+*.engine
+*.tflite
+models/*
+!models/.gitkeep
+
+# Large downloaded archives and wheels
 *.zip
 *.tar
 *.tar.gz
 *.7z
-
-# Large local packages
 *.whl
 
-# IDE / editor files
-.vscode/
-.idea/
+# Training runs and generated experiment outputs
+runs/
+experiments/**/outputs/
+experiments/**/results/
+segmentation_experiment/images/
+segmentation_experiment/outputs/
 
-# OS files
-.DS_Store
-Thumbs.db
-
-# Logs
-logs/
-
-# Local analysis / visualization artifacts
+# Generated homography / inference artifacts
+input/
+output/
+predictions/
 baseline_diagnostics/
 false_positive_analysis/
-predictions/
 *_montage.jpg
+
+# Processed dataset images and labels; keep YAML metadata
+datasets/**/images/
+datasets/**/labels/
+datasets/road data/
+
+# Keep only the two BEV fixtures needed by integration tests
+datasets/homographed/*
+!datasets/homographed/img13_bev.jpg
+!datasets/homographed/img32_bev.jpg
+
+# Local web application data
+backend/data/
+
+# Absolute local symlink created for convenient imports
+/automatic_homography_tool

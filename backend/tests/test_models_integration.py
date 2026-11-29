@@ -1,0 +1,77 @@
+import numpy as np
+import pytest
+
+from backend.app.services.sam_service import sam_manager, sam_status
+from backend.app.services.yolo_service import model_manager
+
+
+def test_default_model_is_available():
+    models = {model["id"]: model for model in model_manager.available_models()}
+    assert "yolov8n_bev_finetune-2" in models
+    assert models["yolov8n_bev_finetune-2"]["has_checkpoint"] is True
+
+
+def test_checkpoint_metadata_has_expected_classes():
+    info = model_manager.model_info("yolov8n_bev_finetune-2")
+    names = list(info["class_names"].values())
+    assert info["num_classes"] == 4
+    assert names == [
+        "longitudinal_crack",
+        "transverse_crack",
+        "alligator_crack",
+        "pothole",
+    ]
+
+
+def test_real_yolo_detection_output(bev_image):
+    result = model_manager.detect(
+        "yolov8n_bev_finetune-2",
+        bev_image,
+        confidence=0.25,
+        iou=0.70,
+        imgsz=640,
+        device="cpu",
+    )
+    assert result["device"] == "cpu"
+    assert result["detections"], "Expected pothole detections on img13_bev"
+    detection = result["detections"][0]
+    for key in (
+        "detection_id",
+        "class_id",
+        "class_name",
+        "confidence",
+        "box_xyxy",
+        "yolo_bbox_width_px",
+        "yolo_bbox_height_px",
+    ):
+        assert key in detection
+    assert detection["yolo_bbox_width_px"] > 0
+    assert 0.0 <= detection["confidence"] <= 1.0
+
+
+def test_real_mobilesam_box_prompt(bev_image):
+    assert sam_status()["checkpoint_present"] is True
+    detection_result = model_manager.detect(
+        "yolov8n_bev_finetune-2",
+        bev_image,
+        confidence=0.25,
+        iou=0.70,
+        imgsz=640,
+        device="cpu",
+    )
+    detections = detection_result["detections"][:1]
+    assert detections
+
+    result = sam_manager.segment(bev_image, detections, device="cpu")
+    assert result["checkpoint"] == "mobile_sam.pt"
+    assert len(result["items"]) == 1
+    item = result["items"][0]
+    assert item["candidate_count"] >= 1
+    assert item["status"] in {"success", "failed"}
+    if item["status"] == "success":
+        assert item["mask"] is not None
+        assert item["mask"].shape == bev_image.shape[:2]
+        assert item["mask"].dtype == bool
+        assert item["mask"].sum() > 0
+    else:
+        assert item["reason"]

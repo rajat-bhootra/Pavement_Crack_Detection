@@ -1,0 +1,38 @@
+# Physical calibration for the manually homographed BEV images.
+#
+# By default NO physical scale is configured. In that case the pipeline reports
+# pixel measurements only and marks every physical field as null. Do not invent
+# a scale. Add a global scale or per-image calibration below when it is known.
+#
+# Supported fields (all are optional):
+#   scale_m_per_px        isotropic scale, sets both X and Y
+#   scale_x_m_per_px      horizontal scale (metres per pixel)
+#   scale_y_m_per_px      vertical scale (metres per pixel)
+#   physical_width_m      real-world width covered by the whole BEV image
+#   physical_height_m     real-world height covered by the whole BEV image
+#   notes                 free-form provenance / calibration notes
+#
+# `assume_uniform_pixels` only applies when exactly one of the X/Y scales is
+# known (or only one physical dimension is known). It is false by default so a
+# partial calibration is reported as partial instead of silently guessing.
+assume_uniform_pixels: false
+
+default:
+  scale_m_per_px: null
+  scale_x_m_per_px: null
+  scale_y_m_per_px: null
+  physical_width_m: null
+  physical_height_m: null
+  notes: "No physical calibration configured."
+
+# Per-image overrides, keyed by filename or by filename stem. Examples:
+#
+# images:
+#   img1_bev.jpg:
+#     scale_x_m_per_px: 0.003
+#     scale_y_m_per_px: 0.003
+#     notes: "Known 3 m road width across the 1000 px BEV image."
+#   img2_bev.jpg:
+#     physical_width_m: 3.0
+#     notes: "Manual Ground Control Points; height unknown."
+images: {}

@@ -1,0 +1,73 @@
+# Project-relative paths are resolved against the repository root.
+paths:
+  input_dir: datasets/homographed
+  output_dir: crack_analysis/outputs
+  model_dir: runs/detect/runs/pavement
+  sam_checkpoint: models/mobile_sam.pt
+  data_yaml: datasets/new_ds_prepared/data.yaml
+  calibration: crack_analysis/config/calibration.yaml
+
+detection:
+  # Default candidate for the integrated pipeline. Override with --model.
+  default_model: yolov8n_bev_finetune-2
+  comparison_models:
+    - yolov8n_bev_finetune-2
+    - yolov8n_bev_finetune
+    - yolov8n_960_crosscountry90
+    - yolov8n_960_multicountry
+    - yolov8n_hard_negative_v1
+    - yolov8n_960_india90
+  confidence: 0.25
+  iou: 0.70
+  imgsz: 960
+  max_det: 300
+  device: auto
+  half: false
+  classes: null
+
+sam:
+  model_type: vit_t
+  multimask_output: true
+  mask_selection:
+    min_area_px: 30
+    max_area_fraction: 0.60
+    box_padding_ratio: 0.05
+    min_in_box_ratio: 0.40
+    min_selection_score: 0.0
+    weights:
+      predicted_score: 1.0
+      in_box: 1.0
+      coverage: 1.0
+      fragmentation: 0.75
+      shape: 0.50
+    crack:
+      preferred_coverage_min: 0.005
+      preferred_coverage_max: 0.55
+      min_coverage_of_box: 0.0005
+      max_components: 8
+    alligator_crack:
+      preferred_coverage_min: 0.02
+      preferred_coverage_max: 0.75
+      min_coverage_of_box: 0.005
+      max_components: 20
+    pothole:
+      preferred_coverage_min: 0.15
+      preferred_coverage_max: 1.0
+      min_coverage_of_box: 0.03
+      max_components: 4
+    default:
+      preferred_coverage_min: 0.01
+      preferred_coverage_max: 0.75
+      min_coverage_of_box: 0.001
+      max_components: 8
+
+measurement:
+  # Components smaller than this are ignored for skeleton/width estimation.
+  min_component_area_px: 10
+  width_percentile: 95
+  trimmed_percentile: 5
+
+comparison:
+  sample_images_with_detections: 8
+  sample_images_without_detections: 2
+  confidence_bins: 20
