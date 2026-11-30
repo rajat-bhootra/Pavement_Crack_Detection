@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ModelSummary, Settings, SettingsResponse } from "../types";
 import { api, ApiError } from "../services/api";
-import { formatBytes } from "../lib/format";
 import { IconCheck, IconReset } from "./icons";
 
 interface Props {

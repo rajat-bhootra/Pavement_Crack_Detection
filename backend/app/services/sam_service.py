@@ -137,6 +137,7 @@ class SamManager:
             "selection_score": None,
             "selected_index": None,
             "candidate_count": 0,
+            "warnings": [],
             "candidates": [],
         }
         if result.get("error"):
@@ -155,6 +156,7 @@ class SamManager:
             config,
         )
         base["candidates"] = selection.get("candidates", [])
+        base["warnings"] = selection.get("warnings", [])
         base["selected_index"] = selection.get("selected_index")
         base["predicted_score"] = selection.get("predicted_score")
         base["selection_score"] = selection.get("selection_score")

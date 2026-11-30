@@ -37,6 +37,29 @@ def skeleton_image(skeleton: np.ndarray) -> np.ndarray:
     return canvas
 
 
+def diagnostic_skeleton_overlay(
+    image_bgr: np.ndarray,
+    network_skeleton: np.ndarray,
+    pruned_skeleton: np.ndarray,
+    main_path: np.ndarray,
+) -> np.ndarray:
+    canvas = image_bgr.copy()
+    layers = (
+        (network_skeleton, (0, 0, 255)),
+        (pruned_skeleton, (255, 0, 0)),
+        (main_path, (0, 255, 0)),
+    )
+    for layer, color in layers:
+        layer_u8 = np.asarray(layer).astype(np.uint8)
+        if not np.any(layer_u8):
+            continue
+        visible = cv2.dilate(
+            layer_u8, np.ones((2, 2), np.uint8), iterations=1
+        ).astype(bool)
+        canvas[visible] = color
+    return canvas
+
+
 def skeleton_overlay(image_bgr: np.ndarray, skeleton: np.ndarray) -> np.ndarray:
     """Draw the skeleton on the BEV in red (dilated only for display)."""
     canvas = image_bgr.copy()

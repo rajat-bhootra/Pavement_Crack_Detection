@@ -1,4 +1,3 @@
-import type { Health } from "../types";
 import {
   IconCube,
   IconHistory,
@@ -12,7 +11,6 @@ export type View = "new" | "analyses" | "models" | "settings";
 interface Props {
   view: View;
   onChange: (view: View) => void;
-  health: Health | null;
 }
 
 const items: { id: View; label: string; icon: typeof IconPlus }[] = [
@@ -22,7 +20,7 @@ const items: { id: View; label: string; icon: typeof IconPlus }[] = [
   { id: "settings", label: "Settings", icon: IconSettings },
 ];
 
-export function Sidebar({ view, onChange, health }: Props) {
+export function Sidebar({ view, onChange }: Props) {
   return (
     <aside className="sidebar">
       <div className="brand">

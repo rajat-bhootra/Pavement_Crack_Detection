@@ -794,8 +794,10 @@ scale_y = length_m / bev_height_px
 ```
 
 If either dimension is missing, the app reports pixels only and leaves metric fields
-blank rather than inventing values. With both dimensions present, BEV height is
-derived from the physical aspect ratio.
+blank rather than inventing values. With both dimensions present but no explicit
+output size, BEV height is derived from the physical aspect ratio. If both output
+dimensions are supplied, that size is honoured; this matters when uploading an
+already-rectified BEV image.
 
 ---
 
@@ -804,12 +806,15 @@ derived from the physical aspect ratio.
 Default YOLO checkpoint:
 
 ```text
-runs/detect/runs/pavement/yolov8n_bev_finetune-2/weights/best.pt
+runs/detect/runs/pavement/yolov8n_960_crosscountry90_rigidmix-ft/weights/best.pt
 ```
 
-Other available checkpoints include `yolov8n_960_crosscountry90`,
+The web app lists only the eight fine-tuned `*rigidmix-ft` checkpoints, displayed
+with their original model names (`yolov8n_960_crosscountry90`,
 `yolov8n_960_india90`, `yolov8n_960_multicountry`, `yolov8n_baseline-2`,
-`yolov8n_hard_negative_v1`, `yolov8s_960` and `yolov8n_960-2`.
+`yolov8n_bev_finetune-2`, `yolov8n_hard_negative_v1`, `yolov8s_960` and
+`yolov8n_960-2`). The original checkpoints remain on disk and are still
+addressable by their original IDs, but they are hidden from the selection lists.
 
 Classes:
 
@@ -827,14 +832,29 @@ keeps at most one YOLO detector and one MobileSAM instance in memory.
 
 ## Measurement semantics
 
-- **Longitudinal/transverse cracks:** skeleton length is the primary metric; mean,
-  median, max and p95 widths come from skeleton distance transforms.
-- **Alligator cracks:** area is primary; skeleton length is supplementary because the
+- **Selected mask vs processed mask:** MobileSAM's selected mask is saved as the
+  original mask. Small disconnected components and tiny holes are cleaned into a
+  processed mask; both images are saved and linked in the UI/report, and all
+  measurements are computed on the processed mask.
+- **Longitudinal/transverse cracks:** `main_path_length_px` /
+  `physical_main_path_m` are the primary single-crack length. `network_length_px`
+  and `pruned_network_length_px` retain the full and spur-pruned skeleton network
+  for diagnostics; they are not reported as a single crack length. Mean, median,
+  min, max, p95 and trimmed-mean widths are sampled away from junctions.
+- **Alligator cracks:** area is primary; network length is supplementary because the
   pattern is a network rather than a single line.
 - **Potholes:** area, equivalent diameter, bbox and perimeter are primary.
   `skeleton_length_px` is intentionally `0` for potholes by design.
-- Each measurement records its emphasis class and notes so the UI can explain which
-  values should be trusted.
+- **Calibration:** `scale_x` and `scale_y` are kept separate. Edge lengths use
+  `hypot(scale_x, scale_y)` for diagonal skeleton steps; physical width uses the
+  local crack-normal direction rather than an arithmetic mean of the two scales.
+- **Validation:** suspicious coverage, excessive width, too many components or
+  branches, and a main path longer than the slab diagonal produce
+  `validation.status = needs_review` with human-readable warnings. Nothing is
+  silently rejected; the artifacts are provided for inspection.
+- Relevant thresholds and weights live in `crack_analysis/config/settings.yaml`
+  under `sam.mask_selection` and `measurement`; they are configurable, not fixed in
+  application code.
 
 ---
 
@@ -874,7 +894,7 @@ Supported environment variables:
 | Variable | Default | Purpose |
 |---|---:|---|
 | `PAVEMENT_DATA_DIR` | `backend/data` | Analysis/settings root |
-| `PAVEMENT_DEFAULT_MODEL` | `yolov8n_bev_finetune-2` | Default YOLO directory name |
+| `PAVEMENT_DEFAULT_MODEL` | `yolov8n_960_crosscountry90_rigidmix-ft` | Default YOLO directory name |
 | `PAVEMENT_MAX_UPLOAD_MB` | `25` | Upload size limit |
 | `PAVEMENT_RETENTION_DAYS` | `30` | Cleanup window |
 
@@ -885,7 +905,7 @@ Supported environment variables:
 ```bash
 # Backend
 .venv-sam/bin/python -m pytest backend/tests -q
-# 43 passed
+# 50 passed
 
 # Frontend typecheck + production build
 cd frontend && npm run build
@@ -911,6 +931,16 @@ Real API verification completed in this workspace:
   0 detections; each run returns a distinct versioned annotated-image URL, so
   the browser cannot show a cached stale overlay.
 - Built frontend served successfully by FastAPI at `/`.
+- `datasets/dcombined_rigid/img10_bev.jpg`, full-frame 3 × 2.75 m calibration with
+  explicit `1000 × 1000` output → BEV stayed `1000 × 1000` with scales `0.003` and
+  `0.00275` m/px. The old stored analysis reported detection 2 as `4.539 m` total
+  network length and `97.4 mm` width on a `1000 × 917` BEV. The updated pipeline
+  selects a slender mask and reports `0.504 m` main-path length, `0.778 m` network
+  length and `32.8 mm` mean width with `validation.status = ok`. The other two
+  detections are flagged `needs_review` for broad masks; this is a diagnostic
+  warning, not a claim of ground-truth accuracy.
+- Report CSV and the processed-mask, pruned-skeleton, main-path and diagnostic
+  overlay URLs for that analysis all returned HTTP 200.
 
 ---
 
@@ -930,8 +960,31 @@ Real API verification completed in this workspace:
 - Transverse cracks are strongly under-represented in the dataset.
 - No severity grading is implemented. The app reports geometric measurements, not
   repair priority or safety conclusions.
+- The measurement fixes are geometric and diagnostic; there is no pixel-level
+  ground truth for the rigid BEV images, so the reported numbers are not a validated
+  estimate of physical crack width or severity.
 - Pixel calibration assumes a planar road region and accurate four-point selection.
 - 4 GB VRAM limits simultaneous model size and inference resolution.
+
+---
+
+## Rigid BEV fine-tune
+
+The 10 manually homographed and labelled images in `datasets/dcombined_rigid`
+were mixed with `datasets/new_ds_prepared` by
+`scripts/prepare_dcombined_rigid_mix.py`. Two labelled rigid images
+(`img2_bev.jpg`, `img8_bev.jpg`) were held out for validation; the two empty rigid
+images were kept as negatives. All 8 existing checkpoints were fine-tuned at
+960 px with `scripts/train_rigid_finetune_all.sh` and evaluated with
+`scripts/evaluate_rigid_finetune_all.sh`.
+
+Best rigid-holdout result: `yolov8n_960_crosscountry90_rigidmix-ft`, mAP50 `0.546`,
+mAP50-95 `0.172`, versus the previous default `yolov8n_bev_finetune-2` at mAP50
+`0.156`, mAP50-95 `0.036`. At confidence `0.25` on all 10 manual images, the new
+default produced 14 crack detections versus 0 useful detections from the old
+default. Alligator cracks remain under-detected because only two labelled rigid
+examples exist; potholes are absent from these 10 images but retained in the
+mixed dataset.
 
 ---
 

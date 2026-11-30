@@ -200,9 +200,18 @@ class Calibration:
             "calibration_notes": " | ".join(calibration.notes),
             "physical_length_m": None,
             "physical_length_mm": None,
+            "physical_main_path_m": None,
+            "physical_main_path_mm": None,
+            "physical_network_length_m": None,
+            "physical_network_length_mm": None,
+            "physical_pruned_network_length_m": None,
+            "physical_pruned_network_length_mm": None,
             "physical_mean_width_mm": None,
             "physical_median_width_mm": None,
             "physical_max_width_mm": None,
+            "physical_min_width_mm": None,
+            "physical_p95_width_mm": None,
+            "physical_trimmed_mean_width_mm": None,
             "physical_area_m2": None,
             "physical_bbox_width_m": None,
             "physical_bbox_height_m": None,
@@ -230,48 +239,81 @@ class Calibration:
         if area_px is not None:
             result["physical_area_m2"] = area_px * sx * sy
 
-        length_m = self._calibrated_skeleton_length(measurement, sx, sy)
-        if length_m is not None:
-            result["physical_length_m"] = length_m
-            result["physical_length_mm"] = length_m * 1000.0
+        network_m = self._calibrated_edge_length(measurement, "skeleton", sx, sy)
+        pruned_m = self._calibrated_edge_length(
+            measurement, "pruned_network", sx, sy
+        )
+        main_m = self._calibrated_edge_length(measurement, "main_path", sx, sy)
+        if main_m is None:
+            main_m = network_m
+        if network_m is not None:
+            result["physical_network_length_m"] = network_m
+            result["physical_network_length_mm"] = network_m * 1000.0
+        if pruned_m is not None:
+            result["physical_pruned_network_length_m"] = pruned_m
+            result["physical_pruned_network_length_mm"] = pruned_m * 1000.0
+        if main_m is not None:
+            result["physical_length_m"] = main_m
+            result["physical_length_mm"] = main_m * 1000.0
+            result["physical_main_path_m"] = main_m
+            result["physical_main_path_mm"] = main_m * 1000.0
 
-        # Width is measured perpendicular to the local crack direction. With
-        # anisotropic pixels we use the mean scale as an explicit approximation.
         width_scale_m = (sx + sy) / 2.0
+        precomputed_width = False
         for pixel_key, physical_key in (
             ("mean_width_px", "physical_mean_width_mm"),
             ("median_width_px", "physical_median_width_mm"),
             ("max_width_px", "physical_max_width_mm"),
+            ("min_width_px", "physical_min_width_mm"),
+            ("p95_width_px", "physical_p95_width_mm"),
+            ("trimmed_mean_width_px", "physical_trimmed_mean_width_mm"),
         ):
+            physical = finite_or_none(measurement.get(physical_key))
+            if physical is not None:
+                result[physical_key] = physical
+                precomputed_width = True
+                continue
             pixels = finite_or_none(measurement.get(pixel_key))
             if pixels is not None:
                 result[physical_key] = pixels * width_scale_m * 1000.0
 
-        if math.isclose(sx, sy, rel_tol=1e-9, abs_tol=0.0):
-            result["calibration_notes"] = result["calibration_notes"]
-        else:
-            note = "anisotropic pixels: width uses mean of X/Y scales"
+        if not math.isclose(sx, sy, rel_tol=1e-9, abs_tol=0.0):
+            note = (
+                "anisotropic pixels: width uses local normal direction"
+                if precomputed_width
+                else "anisotropic pixels: width uses mean of X/Y scales"
+            )
             result["calibration_notes"] = (
                 f"{result['calibration_notes']} | {note}".strip(" |")
             )
         return result
 
     @staticmethod
-    def _calibrated_skeleton_length(
-        measurement: dict[str, Any], sx: float, sy: float
+    def _calibrated_edge_length(
+        measurement: dict[str, Any], prefix: str, sx: float, sy: float
     ) -> float | None:
-        horizontal = finite_or_none(measurement.get("skeleton_horizontal_edges"))
-        vertical = finite_or_none(measurement.get("skeleton_vertical_edges"))
-        diag_pos = finite_or_none(measurement.get("skeleton_diag_pos_edges"))
-        diag_neg = finite_or_none(measurement.get("skeleton_diag_neg_edges"))
+        horizontal = finite_or_none(measurement.get(f"{prefix}_horizontal_edges"))
+        vertical = finite_or_none(measurement.get(f"{prefix}_vertical_edges"))
+        diag_pos = finite_or_none(measurement.get(f"{prefix}_diag_pos_edges"))
+        diag_neg = finite_or_none(measurement.get(f"{prefix}_diag_neg_edges"))
         if None not in (horizontal, vertical, diag_pos, diag_neg):
-            diagonal = math.hypot(sx, sy)
             return (
                 horizontal * sx
                 + vertical * sy
-                + (diag_pos + diag_neg) * diagonal
+                + (diag_pos + diag_neg) * math.hypot(sx, sy)
             )
-        pixels = finite_or_none(measurement.get("skeleton_length_px"))
+        pixel_key = {
+            "skeleton": "skeleton_length_px",
+            "pruned_network": "pruned_network_length_px",
+            "main_path": "main_path_length_px",
+        }.get(prefix)
+        pixels = finite_or_none(measurement.get(pixel_key)) if pixel_key else None
         if pixels is not None:
             return pixels * ((sx + sy) / 2.0)
         return None
+
+    @staticmethod
+    def _calibrated_skeleton_length(
+        measurement: dict[str, Any], sx: float, sy: float
+    ) -> float | None:
+        return Calibration._calibrated_edge_length(measurement, "skeleton", sx, sy)

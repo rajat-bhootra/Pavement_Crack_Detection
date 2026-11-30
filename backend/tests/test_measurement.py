@@ -4,6 +4,8 @@ import cv2
 import numpy as np
 import pytest
 
+from crack_analysis.src.mask_processing import clean_mask
+
 from backend.app.services.measurement_service import measure, measurement_summary
 from backend.app.services.skeleton_service import build_skeleton
 
@@ -152,3 +154,58 @@ def test_measurement_summary_totals():
     assert summary["total_area_m2"] == pytest.approx(
         first["physical_area_m2"] * 2
     )
+
+
+def _branched_crack_mask() -> np.ndarray:
+    mask = np.zeros((90, 160), dtype=np.uint8)
+    mask[38:42, 20:120] = 1
+    mask[38:70, 72:76] = 1
+    return mask.astype(bool)
+
+
+def test_main_path_separates_single_crack_from_branched_network():
+    result = measure(_branched_crack_mask(), [0, 0, 159, 89], "longitudinal_crack")
+    assert result["main_path_length_px"] == pytest.approx(100.0, abs=10.0)
+    assert result["network_length_px"] > result["main_path_length_px"] + 20.0
+    assert result["pruned_network_length_px"] < result["network_length_px"]
+    assert result["branch_count"] >= 1
+    assert result["validation"]["status"] == "ok"
+
+
+def test_anisotropic_width_uses_local_normal_scale():
+    result = measure(
+        _horizontal_crack_mask(),
+        [0, 0, 159, 79],
+        "transverse_crack",
+        scale_x_m_per_px=0.02,
+        scale_y_m_per_px=0.01,
+    )
+    assert result["physical_mean_width_mm"] == pytest.approx(
+        result["mean_width_px"] * 10.0, rel=0.05
+    )
+    assert "local normal direction" in result["calibration_notes"]
+
+
+def test_validation_flags_main_path_longer_than_slab_diagonal():
+    result = measure(
+        _horizontal_crack_mask(),
+        [0, 0, 159, 79],
+        "longitudinal_crack",
+        scale_x_m_per_px=0.003,
+        scale_y_m_per_px=0.003,
+        slab_width_m=0.2,
+        slab_length_m=0.2,
+    )
+    assert result["validation"]["status"] == "needs_review"
+    assert any("slab diagonal" in warning for warning in result["validation"]["warnings"])
+
+
+def test_mask_cleaning_removes_small_components_and_fills_holes():
+    mask = np.zeros((60, 80), dtype=bool)
+    mask[10:40, 10:50] = True
+    mask[20:22, 25:27] = False
+    mask[55, 70] = True
+    processed = clean_mask(mask, min_component_area_px=5, min_hole_area_px=5)
+    assert not processed[55, 70]
+    assert processed[20:22, 25:27].all()
+    assert processed.sum() > mask.sum()

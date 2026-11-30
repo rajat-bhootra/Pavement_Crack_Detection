@@ -1,14 +1,19 @@
 import numpy as np
 import pytest
 
+from backend.app.config import DEFAULT_MODEL
 from backend.app.services.sam_service import sam_manager, sam_status
 from backend.app.services.yolo_service import model_manager
 
 
-def test_default_model_is_available():
+def test_available_models_show_fine_tuned_checkpoints_with_legacy_names():
     models = {model["id"]: model for model in model_manager.available_models()}
-    assert "yolov8n_bev_finetune-2" in models
-    assert models["yolov8n_bev_finetune-2"]["has_checkpoint"] is True
+    assert DEFAULT_MODEL in models
+    assert models[DEFAULT_MODEL]["name"] == DEFAULT_MODEL.removesuffix("_rigidmix-ft")
+    assert models[DEFAULT_MODEL]["has_checkpoint"] is True
+    assert "yolov8n_bev_finetune-2_rigidmix-ft" in models
+    assert models["yolov8n_bev_finetune-2_rigidmix-ft"]["name"] == "yolov8n_bev_finetune-2"
+    assert "yolov8n_bev_finetune-2" not in models
 
 
 def test_checkpoint_metadata_has_expected_classes():

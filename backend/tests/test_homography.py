@@ -74,6 +74,21 @@ def test_manual_bev_aspect_ratio_from_physical_dimensions():
     assert result["scale_y_m_per_px"] == pytest.approx(0.004)
 
 
+def test_explicit_output_size_overrides_physical_aspect_ratio():
+    image = np.zeros((1000, 1000, 3), dtype=np.uint8)
+    result = compute_bev(
+        image,
+        [[0, 0], [999, 0], [999, 999], [0, 999]],
+        physical_width_m=3.0,
+        physical_length_m=2.75,
+        output_width=1000,
+        output_height=1000,
+    )
+    assert list(result["destination_size"]) == [1000, 1000]
+    assert result["scale_x_m_per_px"] == pytest.approx(0.003)
+    assert result["scale_y_m_per_px"] == pytest.approx(0.00275)
+
+
 def test_compute_bev_rejects_invalid_corners():
     image = np.zeros((100, 100, 3), dtype=np.uint8)
     with pytest.raises(ValueError):

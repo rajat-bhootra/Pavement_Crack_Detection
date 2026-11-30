@@ -94,6 +94,12 @@ export interface Emphasis {
   note: string;
 }
 
+export interface Validation {
+  status: string;
+  warnings: string[];
+  checks: Record<string, number>;
+}
+
 export interface Measurement {
   mask_is_empty?: boolean;
   mask_area_px?: number;
@@ -104,6 +110,15 @@ export interface Measurement {
   coverage_ratio_in_yolo_box?: number;
   mask_in_box_ratio?: number;
   skeleton_length_px?: number;
+  network_length_px?: number;
+  pruned_network_length_px?: number;
+  main_path_length_px?: number;
+  main_path_pixels?: number;
+  endpoint_count?: number;
+  junction_pixels?: number;
+  branch_count?: number;
+  branch_prune_threshold_px?: number;
+  width_skeleton_pixels?: number;
   mean_width_px?: number | null;
   median_width_px?: number | null;
   max_width_px?: number | null;
@@ -113,13 +128,21 @@ export interface Measurement {
   calibration_status?: string;
   physical_length_m?: number | null;
   physical_length_mm?: number | null;
+  physical_main_path_m?: number | null;
+  physical_main_path_mm?: number | null;
+  physical_network_length_m?: number | null;
+  physical_pruned_network_length_m?: number | null;
   physical_mean_width_mm?: number | null;
   physical_median_width_mm?: number | null;
   physical_max_width_mm?: number | null;
+  physical_min_width_mm?: number | null;
+  physical_p95_width_mm?: number | null;
+  physical_trimmed_mean_width_mm?: number | null;
   physical_area_m2?: number | null;
   physical_bbox_width_m?: number | null;
   physical_bbox_height_m?: number | null;
   measurement_notes?: string;
+  validation?: Validation;
   emphasis?: Emphasis;
   calibration?: {
     status: string;
@@ -143,9 +166,17 @@ export interface SegmentationItem {
   selection_score: number | null;
   selected_index: number | null;
   candidate_count: number | null;
+  warnings: string[];
   candidates: Record<string, unknown>[];
   mask_url: string | null;
+  original_mask_url: string | null;
+  processed_mask_url: string | null;
+  original_mask_area_px?: number | null;
+  processed_mask_area_px?: number | null;
   skeleton_url: string | null;
+  pruned_skeleton_url: string | null;
+  main_path_url: string | null;
+  diagnostic_overlay_url: string | null;
   skeleton_overlay_url: string | null;
   overlay_url: string | null;
   combined_url: string | null;

@@ -70,8 +70,6 @@ export function HomographyStep({ analysis, onAnalysis, onNext, onError }: Props)
 
   const physicalWidth = useMemo(() => toNumber(width), [width]);
   const physicalLength = useMemo(() => toNumber(length), [length]);
-  const calibrated = physicalWidth != null && physicalLength != null;
-
   const payload = () => ({
     physical_width_m: physicalWidth,
     physical_length_m: physicalLength,

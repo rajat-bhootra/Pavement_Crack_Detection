@@ -33,6 +33,8 @@ export function ModelInfoView({ health, onError }: Props) {
 
   const available = (models ?? []).filter((model) => model.has_checkpoint);
   const missing = (models ?? []).filter((model) => !model.has_checkpoint);
+  const defaultModelName =
+    models?.find((model) => model.id === defaultModel)?.name ?? defaultModel;
 
   return (
     <div className="stack">
@@ -94,7 +96,7 @@ export function ModelInfoView({ health, onError }: Props) {
               <strong>{health?.models.available ?? available.length}</strong>
               <span className="tiny muted">
                 {health?.models.count ?? models?.length ?? 0} directories · default{" "}
-                {defaultModel || health?.models.default || "—"}
+                {defaultModelName || health?.models.default || "—"}
               </span>
             </div>
           </div>

@@ -124,7 +124,9 @@ def _destination_size(
     width = int(output_width or 0) or None
     height = int(output_height or 0) or None
 
-    if physical_width_m and physical_length_m:
+    if width and height:
+        notes.append("Destination size supplied by the user")
+    elif physical_width_m and physical_length_m:
         target_width = width or DEFAULT_OUTPUT_WIDTH
         aspect = float(physical_length_m) / float(physical_width_m)
         target_height = int(round(target_width * aspect))
@@ -134,8 +136,6 @@ def _destination_size(
         notes.append(
             "Destination aspect ratio derived from physical width and length"
         )
-    elif width and height:
-        notes.append("Destination size supplied by the user")
     elif width or height:
         width = width or DEFAULT_OUTPUT_WIDTH
         height = height or DEFAULT_OUTPUT_HEIGHT

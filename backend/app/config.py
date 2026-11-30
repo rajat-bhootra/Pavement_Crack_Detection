@@ -28,7 +28,7 @@ MODEL_DIR = REPO_ROOT / "runs" / "detect" / "runs" / "pavement"
 SAM_CHECKPOINT = REPO_ROOT / "models" / "mobile_sam.pt"
 DATA_YAML = REPO_ROOT / "datasets" / "new_ds_prepared" / "data.yaml"
 
-DEFAULT_MODEL = os.environ.get("PAVEMENT_DEFAULT_MODEL", "yolov8n_bev_finetune-2")
+DEFAULT_MODEL = os.environ.get("PAVEMENT_DEFAULT_MODEL", "yolov8n_960_crosscountry90_rigidmix-ft")
 DEFAULT_CONFIDENCE = 0.25
 DEFAULT_IOU = 0.70
 DEFAULT_IMGSZ = 960

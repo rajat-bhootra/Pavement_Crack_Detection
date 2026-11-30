@@ -12,7 +12,7 @@ import {
   formatPx,
 } from "../lib/format";
 import { ImageCard } from "./ImageCard";
-import { IconDownload, IconInfo } from "./icons";
+import { IconDownload } from "./icons";
 
 interface Props {
   analysis: Analysis;
@@ -27,8 +27,8 @@ function primaryMetric(item: SegmentationItem): string {
   const calibrated = measurement.calibration_status === "calibrated";
   if (measurement.emphasis?.length_meaningful) {
     return calibrated
-      ? formatMeters(measurement.physical_length_m)
-      : formatPx(measurement.skeleton_length_px);
+      ? formatMeters(measurement.physical_main_path_m ?? measurement.physical_length_m)
+      : formatPx(measurement.main_path_length_px ?? measurement.skeleton_length_px);
   }
   return calibrated
     ? formatArea(measurement.physical_area_m2)
@@ -217,8 +217,8 @@ export function ResultsStep({ analysis, onAnalysis, onError, onNewAnalysis }: Pr
           <div>
             <h2>Measurements</h2>
             <div className="sub">
-              {results.rows.length} detection{results.rows.length === 1 ? "" : "s"} in this
-              analysis
+              {results.rows.length} detection{results.rows.length === 1 ? "" : "s"} ·{" "}
+              {summary.measurement_summary?.needs_review ?? 0} need review
             </div>
           </div>
         </div>
@@ -275,12 +275,32 @@ export function ResultsStep({ analysis, onAnalysis, onError, onNewAnalysis }: Pr
                           )}
                           {item.mask_url && (
                             <a href={fileUrl(item.mask_url)} target="_blank" rel="noreferrer">
-                              mask
+                              original mask
+                            </a>
+                          )}
+                          {item.processed_mask_url && (
+                            <a href={fileUrl(item.processed_mask_url)} target="_blank" rel="noreferrer">
+                              processed mask
                             </a>
                           )}
                           {item.skeleton_url && (
                             <a href={fileUrl(item.skeleton_url)} target="_blank" rel="noreferrer">
                               skeleton
+                            </a>
+                          )}
+                          {item.pruned_skeleton_url && (
+                            <a href={fileUrl(item.pruned_skeleton_url)} target="_blank" rel="noreferrer">
+                              pruned
+                            </a>
+                          )}
+                          {item.main_path_url && (
+                            <a href={fileUrl(item.main_path_url)} target="_blank" rel="noreferrer">
+                              main path
+                            </a>
+                          )}
+                          {item.diagnostic_overlay_url && (
+                            <a href={fileUrl(item.diagnostic_overlay_url)} target="_blank" rel="noreferrer">
+                              diagnostics
                             </a>
                           )}
                         </div>
@@ -341,9 +361,31 @@ export function ResultsStep({ analysis, onAnalysis, onError, onNewAnalysis }: Pr
                       <dd>{areaMetric(item)}</dd>
                       <dt>Perimeter</dt>
                       <dd>{formatPx(item.measurement.contour_perimeter_px)}</dd>
-                      <dt>Components</dt>
-                      <dd>{item.measurement.connected_components ?? "—"}</dd>
-                    </dl>
+                       <dt>Components</dt>
+                       <dd>{item.measurement.connected_components ?? "—"}</dd>
+                       <dt>Branches / junctions</dt>
+                       <dd>
+                         {item.measurement.branch_count ?? "—"} /{" "}
+                         {item.measurement.junction_pixels ?? "—"}
+                       </dd>
+                       <dt>Main / network length</dt>
+                       <dd>
+                         {formatPx(
+                           item.measurement.main_path_length_px ??
+                             item.measurement.skeleton_length_px,
+                         )}{" "}
+                         / {formatPx(item.measurement.network_length_px)}
+                       </dd>
+                       {item.measurement.validation?.warnings && (
+                         <>
+                           <dt>Review</dt>
+                           <dd>
+                             {item.measurement.validation.warnings.join(" ")}
+                           </dd>
+                         </>
+                       )}
+                     </dl>
+
                   ) : (
                     <div className="tiny muted">{item.reason ?? "Measurement unavailable"}</div>
                   )}

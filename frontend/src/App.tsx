@@ -227,7 +227,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar view={view} onChange={setView} health={health} />
+      <Sidebar view={view} onChange={setView} />
       <main className="main">
         <div className="topbar">
           <div>

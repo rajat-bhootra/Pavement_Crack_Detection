@@ -37,6 +37,15 @@ def _find_checkpoint(directory: Path) -> Path | None:
     return None
 
 
+FINE_TUNED_SUFFIX = "_rigidmix-ft"
+
+
+def _display_name(model_id: str) -> str:
+    if model_id.endswith(FINE_TUNED_SUFFIX):
+        return model_id[: -len(FINE_TUNED_SUFFIX)]
+    return model_id
+
+
 def _training_summary(directory: Path) -> dict[str, Any]:
     summary: dict[str, Any] = {"imgsz": None, "epochs": None, "val_map50_95": None}
     args_path = directory / "args.yaml"
@@ -83,12 +92,14 @@ class ModelManager:
     def available_models(self) -> list[dict[str, Any]]:
         models: list[dict[str, Any]] = []
         for directory in _model_directories():
+            if not directory.name.endswith(FINE_TUNED_SUFFIX):
+                continue
             checkpoint = _find_checkpoint(directory)
             training = _training_summary(directory)
             models.append(
                 {
                     "id": directory.name,
-                    "name": directory.name,
+                    "name": _display_name(directory.name),
                     "status": "available" if checkpoint else "checkpoint_missing",
                     "has_checkpoint": checkpoint is not None,
                     "checkpoint_file": checkpoint.name if checkpoint else None,
@@ -136,7 +147,7 @@ class ModelManager:
             training = _training_summary(directory)
             info = {
                 "id": identifier,
-                "name": identifier,
+                "name": _display_name(identifier),
                 "architecture": metadata.get("architecture"),
                 "task": metadata.get("task"),
                 "num_classes": metadata.get("nc"),

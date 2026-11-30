@@ -9,6 +9,8 @@ from typing import Any
 
 import numpy as np
 
+from crack_analysis.src.mask_processing import clean_mask
+from crack_analysis.src.skeleton_graph import analyze_skeleton
 from crack_analysis.src.utils import jsonable
 from crack_analysis.src.visualization import (
     draw_sam_combined,
@@ -53,6 +55,7 @@ from .sam_service import sam_manager
 from .skeleton_service import (
     build_skeleton,
     combined_visualization,
+    diagnostic_skeleton_overlay,
     skeleton_image,
     skeleton_overlay,
 )
@@ -293,8 +296,11 @@ class AnalysisService:
                 corners,
                 physical_width_m=physical_width_m,
                 physical_length_m=physical_length_m,
-                output_width=output_width or runtime.output_width or DEFAULT_OUTPUT_WIDTH,
-                output_height=output_height or runtime.output_height or DEFAULT_OUTPUT_HEIGHT,
+            output_width=output_width
+            or (None if physical_width_m and physical_length_m else runtime.output_width or DEFAULT_OUTPUT_WIDTH),
+            output_height=output_height
+            or (None if physical_width_m and physical_length_m else runtime.output_height or DEFAULT_OUTPUT_HEIGHT),
+
             )
         except ValueError as error:
             raise ServiceError(str(error), 422, "homography_failed") from error
@@ -463,6 +469,7 @@ class AnalysisService:
         homography = record.get("homography") or {}
         scale_x = homography.get("scale_x_m_per_px")
         scale_y = homography.get("scale_y_m_per_px")
+        measurement_settings = measurement_config()
 
         sam_result = sam_manager.segment(
             bev,
@@ -498,9 +505,15 @@ class AnalysisService:
                 "selection_score": item.get("selection_score"),
                 "selected_index": item.get("selected_index"),
                 "candidate_count": item.get("candidate_count"),
+                "warnings": item.get("warnings", []),
                 "candidates": item.get("candidates", []),
                 "mask_url": None,
+                "original_mask_url": None,
+                "processed_mask_url": None,
                 "skeleton_url": None,
+                "pruned_skeleton_url": None,
+                "main_path_url": None,
+                "diagnostic_overlay_url": None,
                 "skeleton_overlay_url": None,
                 "overlay_url": None,
                 "combined_url": None,
@@ -508,18 +521,52 @@ class AnalysisService:
             }
             mask = item.get("mask")
             if item["status"] == "success" and mask is not None:
+                original_mask = mask.astype(bool)
                 mask_path = segmentation_dir / f"{token}_mask.png"
-                write_image(mask_path, (mask.astype(np.uint8) * 255))
+                write_image(mask_path, (original_mask.astype(np.uint8) * 255))
+
+                processed_mask = clean_mask(
+                    original_mask,
+                    min_component_area_px=int(
+                        measurement_settings.get("min_component_area_px", 10)
+                    ),
+                    min_hole_area_px=int(
+                        measurement_settings.get("min_hole_area_px", 8)
+                    ),
+                )
+                processed_mask_path = segmentation_dir / f"{token}_processed_mask.png"
+                write_image(
+                    processed_mask_path, processed_mask.astype(np.uint8) * 255
+                )
 
                 skeleton = build_skeleton(
-                    mask, int(measurement_config().get("min_component_area_px", 10))
+                    processed_mask,
+                    int(measurement_settings.get("min_component_area_px", 10)),
                 )
                 skeleton_path = segmentation_dir / f"{token}_skeleton.png"
                 write_image(skeleton_path, skeleton_image(skeleton))
 
+                graph = analyze_skeleton(skeleton, measurement_settings)
+                pruned_skeleton_path = segmentation_dir / f"{token}_pruned_skeleton.png"
+                write_image(
+                    pruned_skeleton_path, skeleton_image(graph["pruned_skeleton"])
+                )
+                main_path_path = segmentation_dir / f"{token}_main_path.png"
+                write_image(main_path_path, skeleton_image(graph["main_path_mask"]))
+                diagnostic_path = segmentation_dir / f"{token}_diagnostic.jpg"
+                write_image(
+                    diagnostic_path,
+                    diagnostic_skeleton_overlay(
+                        bev,
+                        skeleton,
+                        graph["pruned_skeleton"],
+                        graph["main_path_mask"],
+                    ),
+                )
+
                 overlay = draw_single_mask_overlay(
                     bev,
-                    mask,
+                    processed_mask,
                     item["box_xyxy"],
                     item["class_id"],
                     item["class_name"],
@@ -537,7 +584,7 @@ class AnalysisService:
 
                 combined = combined_visualization(
                     bev,
-                    mask,
+                    processed_mask,
                     skeleton,
                     item["box_xyxy"],
                     label=(
@@ -549,12 +596,14 @@ class AnalysisService:
                 write_image(combined_path, combined)
 
                 measurement = measure(
-                    mask,
+                    processed_mask,
                     item["box_xyxy"],
                     item["class_name"],
                     scale_x_m_per_px=scale_x,
                     scale_y_m_per_px=scale_y,
-                    config=measurement_config(),
+                    config=measurement_settings,
+                    slab_width_m=homography.get("physical_width_m"),
+                    slab_length_m=homography.get("physical_length_m"),
                 )
                 measurements.append(measurement)
 
@@ -563,8 +612,23 @@ class AnalysisService:
                         "mask_url": versioned_file_url(
                             analysis_id, "segmentation", mask_path.name
                         ),
+                        "original_mask_url": versioned_file_url(
+                            analysis_id, "segmentation", mask_path.name
+                        ),
+                        "processed_mask_url": versioned_file_url(
+                            analysis_id, "segmentation", processed_mask_path.name
+                        ),
                         "skeleton_url": versioned_file_url(
                             analysis_id, "segmentation", skeleton_path.name
+                        ),
+                        "pruned_skeleton_url": versioned_file_url(
+                            analysis_id, "segmentation", pruned_skeleton_path.name
+                        ),
+                        "main_path_url": versioned_file_url(
+                            analysis_id, "segmentation", main_path_path.name
+                        ),
+                        "diagnostic_overlay_url": versioned_file_url(
+                            analysis_id, "segmentation", diagnostic_path.name
                         ),
                         "skeleton_overlay_url": versioned_file_url(
                             analysis_id, "segmentation", skeleton_overlay_path.name
@@ -575,13 +639,15 @@ class AnalysisService:
                         "combined_url": versioned_file_url(
                             analysis_id, "segmentation", combined_path.name
                         ),
+                        "original_mask_area_px": int(original_mask.sum()),
+                        "processed_mask_area_px": int(processed_mask.sum()),
                         "measurement": jsonable(measurement),
                     }
                 )
                 combined_items.append(
                     {
                         **detection_record,
-                        "mask": mask,
+                        "mask": processed_mask,
                         "selection_score": item.get("selection_score"),
                     }
                 )

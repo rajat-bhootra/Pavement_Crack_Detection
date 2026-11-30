@@ -30,16 +30,38 @@ function metricRows(item: SegmentationItem): { label: string; value: string }[] 
 
   if (meaningfulLength) {
     rows.push({
-      label: "Crack length",
+      label: "Main path length",
       value: calibrated
-        ? formatMeters(measurement.physical_length_m)
-        : formatPx(measurement.skeleton_length_px),
+        ? formatMeters(measurement.physical_main_path_m ?? measurement.physical_length_m)
+        : formatPx(measurement.main_path_length_px ?? measurement.skeleton_length_px),
+    });
+    rows.push({
+      label: "Total network length",
+      value: calibrated
+        ? formatMeters(measurement.physical_network_length_m)
+        : formatPx(measurement.network_length_px ?? measurement.skeleton_length_px),
+    });
+    rows.push({
+      label: "Pruned network length",
+      value: calibrated
+        ? formatMeters(measurement.physical_pruned_network_length_m)
+        : formatPx(measurement.pruned_network_length_px),
     });
     rows.push({
       label: "Mean width",
       value: calibrated
         ? formatMillimetres(measurement.physical_mean_width_mm)
         : formatPx(measurement.mean_width_px),
+    });
+    rows.push({
+      label: "p95 width",
+      value: calibrated
+        ? formatMillimetres(measurement.physical_p95_width_mm)
+        : formatPx(measurement.p95_width_px),
+    });
+    rows.push({
+      label: "Branches / junctions",
+      value: `${measurement.branch_count ?? "—"} / ${measurement.junction_pixels ?? "—"}`,
     });
   } else {
     rows.push({
@@ -228,6 +250,45 @@ export function SegmentationStep({ analysis, onAnalysis, onNext, onError }: Prop
                     </div>
                   ) : (
                     <div className="image-empty">{item.reason ?? "Segmentation failed"}</div>
+                  )}
+                  {item.status === "success" && (
+                    <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                      {item.original_mask_url && (
+                        <a href={fileUrl(item.original_mask_url)} target="_blank" rel="noreferrer">
+                          original mask
+                        </a>
+                      )}
+                      {item.processed_mask_url && (
+                        <a href={fileUrl(item.processed_mask_url)} target="_blank" rel="noreferrer">
+                          processed mask
+                        </a>
+                      )}
+                      {item.pruned_skeleton_url && (
+                        <a href={fileUrl(item.pruned_skeleton_url)} target="_blank" rel="noreferrer">
+                          pruned skeleton
+                        </a>
+                      )}
+                      {item.main_path_url && (
+                        <a href={fileUrl(item.main_path_url)} target="_blank" rel="noreferrer">
+                          main path
+                        </a>
+                      )}
+                      {item.diagnostic_overlay_url && (
+                        <a href={fileUrl(item.diagnostic_overlay_url)} target="_blank" rel="noreferrer">
+                          diagnostics
+                        </a>
+                      )}
+                    </div>
+                  )}
+                  {[...(item.warnings ?? []), ...(item.measurement?.validation?.warnings ?? [])].length > 0 && (
+                    <div className="alert alert-warning tiny">
+                      {[
+                        ...(item.warnings ?? []),
+                        ...(item.measurement?.validation?.warnings ?? []),
+                      ].map((warning, index) => (
+                        <div key={`${item.detection_id}-warning-${index}`}>{warning}</div>
+                      ))}
+                    </div>
                   )}
                   {item.measurement && (
                     <dl className="kv">

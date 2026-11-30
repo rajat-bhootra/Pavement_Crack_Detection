@@ -99,6 +99,7 @@ def evaluate_candidate(
 
     rule = _rule_for(class_name, selection_config)
     weights = dict(selection_config.get("weights") or {})
+    weights.update(dict(rule.get("weights") or {}))
     min_area = int(selection_config.get("min_area_px", 30))
     max_area_fraction = float(selection_config.get("max_area_fraction", 0.60))
     box_padding_ratio = float(selection_config.get("box_padding_ratio", 0.05))
@@ -106,6 +107,10 @@ def evaluate_candidate(
     max_components = int(rule.get("max_components", 8))
     min_coverage = float(rule.get("min_coverage_of_box", 0.0))
     min_component_area = int(selection_config.get("min_component_area_px", 10))
+    preferred_coverage_max = float(rule.get("preferred_coverage_max", 0.75))
+    image_area_warning_fraction = float(
+        selection_config.get("max_image_area_warning_fraction", max_area_fraction)
+    )
 
     x1, y1, x2, y2 = _clip_box(box, width, height)
     box_width = max(0.0, x2 - x1)
@@ -163,6 +168,18 @@ def evaluate_candidate(
         class_name, elongation, components, max_component_fraction
     )
 
+    warnings: list[str] = []
+    if coverage > preferred_coverage_max:
+        warnings.append(
+            f"Mask covers {coverage:.1%} of the YOLO box, above the preferred "
+            f"{preferred_coverage_max:.1%}; review the processed mask."
+        )
+    if area_fraction > image_area_warning_fraction:
+        warnings.append(
+            f"Mask covers {area_fraction:.1%} of the BEV image, above the "
+            f"configured review threshold {image_area_warning_fraction:.1%}."
+        )
+
     rejection_reason = None
     if area <= 0:
         rejection_reason = "empty mask"
@@ -218,6 +235,7 @@ def evaluate_candidate(
         "elongation": elongation,
         "quality_terms": quality_terms,
         "selection_score": float(selection_score),
+        "warnings": warnings,
         "rejected": rejection_reason is not None,
         "rejection_reason": rejection_reason,
     }
@@ -246,6 +264,7 @@ def select_mask(
             "predicted_score": None,
             "selection_score": None,
             "reason": "no masks returned by MobileSAM",
+            "warnings": [],
             "candidates": [],
         }
     if score_array.size < masks_array.shape[0]:
@@ -291,6 +310,7 @@ def select_mask(
             "predicted_score": None,
             "selection_score": None,
             "reason": reason,
+            "warnings": [],
             "candidates": candidates,
         }
     if best_score < min_score:
@@ -304,6 +324,7 @@ def select_mask(
                 f"best selection score {best_score:.3f} below "
                 f"min_selection_score={min_score}"
             ),
+            "warnings": [],
             "candidates": candidates,
         }
 
@@ -314,5 +335,6 @@ def select_mask(
         "predicted_score": float(score_array[best_index]),
         "selection_score": float(best_score),
         "reason": None,
+        "warnings": list(candidates[best_index].get("warnings", [])),
         "candidates": candidates,
     }

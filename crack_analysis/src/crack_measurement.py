@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 from skimage.morphology import skeletonize
 
+from .skeleton_graph import analyze_skeleton
 from .utils import safe_div
 
 CRACK_CLASSES = {"longitudinal_crack", "transverse_crack"}
@@ -128,6 +129,81 @@ def crack_widths_px(
     }
 
 
+def _normal_scales(
+    skeleton: np.ndarray, scale_x_m_per_px: float, scale_y_m_per_px: float
+) -> np.ndarray:
+    ys, xs = np.nonzero(skeleton)
+    points = {(int(y), int(x)) for y, x in zip(ys, xs)}
+    scales: list[float] = []
+    for y, x in zip(ys, xs):
+        tangent_y = 0.0
+        tangent_x = 0.0
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dy == 0 and dx == 0:
+                    continue
+                if (int(y) + dy, int(x) + dx) in points:
+                    tangent_y += float(dy)
+                    tangent_x += float(dx)
+        magnitude = math.hypot(tangent_y, tangent_x)
+        if magnitude == 0:
+            tangent_y, tangent_x, magnitude = 0.0, 1.0, 1.0
+        normal_x = -tangent_y / magnitude
+        normal_y = tangent_x / magnitude
+        scales.append(
+            math.hypot(
+                scale_x_m_per_px * normal_x,
+                scale_y_m_per_px * normal_y,
+            )
+        )
+    return np.asarray(scales, dtype=np.float64)
+
+
+def crack_widths_physical_mm(
+    mask: np.ndarray,
+    skeleton: np.ndarray,
+    scale_x_m_per_px: float,
+    scale_y_m_per_px: float,
+    percentile: float = 95.0,
+    trimmed_percentile: float = 5.0,
+) -> dict[str, float | None]:
+    empty: dict[str, float | None] = {
+        "physical_mean_width_mm": None,
+        "physical_median_width_mm": None,
+        "physical_max_width_mm": None,
+        "physical_min_width_mm": None,
+        "physical_p95_width_mm": None,
+        "physical_trimmed_mean_width_mm": None,
+    }
+    if not np.any(skeleton) or not np.any(mask):
+        return empty
+
+    distance = cv2.distanceTransform(
+        np.asarray(mask).astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE
+    )
+    ys, xs = np.nonzero(skeleton)
+    widths_px = 2.0 * distance[ys, xs]
+    scales = _normal_scales(skeleton, scale_x_m_per_px, scale_y_m_per_px)
+    widths_mm = widths_px * scales * 1000.0
+    widths_mm = widths_mm[np.isfinite(widths_mm) & (widths_mm > 0)]
+    if widths_mm.size == 0:
+        return empty
+
+    low = float(np.percentile(widths_mm, trimmed_percentile))
+    high = float(np.percentile(widths_mm, 100.0 - trimmed_percentile))
+    trimmed = widths_mm[(widths_mm >= low) & (widths_mm <= high)]
+    return {
+        "physical_mean_width_mm": float(np.mean(widths_mm)),
+        "physical_median_width_mm": float(np.median(widths_mm)),
+        "physical_max_width_mm": float(np.max(widths_mm)),
+        "physical_min_width_mm": float(np.min(widths_mm)),
+        "physical_p95_width_mm": float(np.percentile(widths_mm, percentile)),
+        "physical_trimmed_mean_width_mm": float(np.mean(trimmed))
+        if trimmed.size
+        else float(np.mean(widths_mm)),
+    }
+
+
 def _empty_measurement() -> dict[str, Any]:
     return {
         "mask_is_empty": True,
@@ -150,10 +226,28 @@ def _empty_measurement() -> dict[str, Any]:
         "analysis_area_px": 0,
         "skeleton_pixels": 0,
         "skeleton_length_px": 0.0,
+        "network_length_px": 0.0,
+        "pruned_network_length_px": 0.0,
+        "pruned_skeleton_pixels": 0,
+        "main_path_length_px": 0.0,
+        "main_path_pixels": 0,
+        "endpoint_count": 0,
+        "junction_pixels": 0,
+        "branch_count": 0,
+        "branch_prune_threshold_px": 0.0,
+        "width_skeleton_pixels": 0,
         "skeleton_horizontal_edges": 0,
         "skeleton_vertical_edges": 0,
         "skeleton_diag_pos_edges": 0,
         "skeleton_diag_neg_edges": 0,
+        "pruned_network_horizontal_edges": 0,
+        "pruned_network_vertical_edges": 0,
+        "pruned_network_diag_pos_edges": 0,
+        "pruned_network_diag_neg_edges": 0,
+        "main_path_horizontal_edges": 0,
+        "main_path_vertical_edges": 0,
+        "main_path_diag_pos_edges": 0,
+        "main_path_diag_neg_edges": 0,
         "mean_width_px": None,
         "median_width_px": None,
         "max_width_px": None,
@@ -242,10 +336,28 @@ def measure_mask(
         "analysis_area_px": components["analysis_area_px"],
         "skeleton_pixels": 0,
         "skeleton_length_px": 0.0,
+        "network_length_px": 0.0,
+        "pruned_network_length_px": 0.0,
+        "pruned_skeleton_pixels": 0,
+        "main_path_length_px": 0.0,
+        "main_path_pixels": 0,
+        "endpoint_count": 0,
+        "junction_pixels": 0,
+        "branch_count": 0,
+        "branch_prune_threshold_px": 0.0,
+        "width_skeleton_pixels": 0,
         "skeleton_horizontal_edges": 0,
         "skeleton_vertical_edges": 0,
         "skeleton_diag_pos_edges": 0,
         "skeleton_diag_neg_edges": 0,
+        "pruned_network_horizontal_edges": 0,
+        "pruned_network_vertical_edges": 0,
+        "pruned_network_diag_pos_edges": 0,
+        "pruned_network_diag_neg_edges": 0,
+        "main_path_horizontal_edges": 0,
+        "main_path_vertical_edges": 0,
+        "main_path_diag_pos_edges": 0,
+        "main_path_diag_neg_edges": 0,
         "mean_width_px": None,
         "median_width_px": None,
         "max_width_px": None,
@@ -258,40 +370,41 @@ def measure_mask(
 
     if class_name in CRACK_CLASSES or class_name in ALLIGATOR_CLASSES:
         skeleton = skeletonize(analysis_mask)
-        edge_counts = skeleton_edge_counts(skeleton)
-        measurement.update(
-            {
-                "skeleton_pixels": int(np.count_nonzero(skeleton)),
-                "skeleton_length_px": skeleton_length_px(skeleton),
-                "skeleton_horizontal_edges": edge_counts["horizontal"],
-                "skeleton_vertical_edges": edge_counts["vertical"],
-                "skeleton_diag_pos_edges": edge_counts["diag_pos"],
-                "skeleton_diag_neg_edges": edge_counts["diag_neg"],
-            }
-        )
+        graph = analyze_skeleton(skeleton, config)
+        graph_metrics = {
+            key: value
+            for key, value in graph.items()
+            if key
+            not in ("main_path_mask", "pruned_skeleton", "width_skeleton")
+        }
+        measurement.update(graph_metrics)
+        measurement["skeleton_length_px"] = graph["network_length_px"]
         measurement.update(
             crack_widths_px(
                 analysis_mask,
-                skeleton,
+                graph["width_skeleton"],
                 percentile=width_percentile,
                 trimmed_percentile=trimmed_percentile,
             )
         )
 
         if class_name in CRACK_CLASSES:
-            if components["connected_components"] > 1:
-                note = (
-                    "skeleton length is the sum of all retained crack components; "
-                    "branches are included"
-                )
+            if graph["main_path_length_px"] <= 0:
+                note = "skeletonization produced no measurable path"
             else:
-                note = "skeleton length includes branches if present"
-            if int(np.count_nonzero(skeleton)) == 0:
-                note = "skeletonization produced no pixels"
+                note = (
+                    "main_path_length_px is the primary single-crack length; "
+                    "network_length_px includes every branch and component"
+                )
+                if graph["branch_count"] > 0:
+                    note += (
+                        f"; {graph['branch_count']} terminal branches were detected "
+                        "and short spurs were excluded from pruned metrics"
+                    )
             measurement["measurement_notes"] = note
         else:
             measurement["measurement_notes"] = (
-                "alligator crack: skeleton length is an additional indicative "
+                "alligator crack: network length is an additional indicative "
                 "metric, not a single crack length; area, perimeter, components "
                 "and bounding dimensions are the primary measures"
             )

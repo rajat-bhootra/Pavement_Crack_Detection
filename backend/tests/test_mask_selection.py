@@ -56,3 +56,40 @@ def test_no_masks_returns_structured_failure():
     )
     assert result["status"] == "failed"
     assert result["reason"]
+
+
+def test_high_coverage_is_warning_not_rejection():
+    height, width = 200, 200
+    box = np.array([50, 50, 150, 150], dtype=np.float32)
+    mask = np.zeros((height, width), dtype=bool)
+    mask[50:150, 50:150] = True
+    result = select_mask(
+        np.stack([mask]),
+        np.array([0.7]),
+        box,
+        "longitudinal_crack",
+        (height, width),
+        {"mask_selection": mask_selection_config()["mask_selection"]},
+    )
+    assert result["status"] == "success"
+    assert result["warnings"]
+    assert any("preferred" in warning for warning in result["warnings"])
+
+
+def test_linear_crack_selection_prefers_slender_mask_over_broad_mask():
+    height, width = 200, 200
+    box = np.array([50, 50, 150, 150], dtype=np.float32)
+    slender = np.zeros((height, width), dtype=bool)
+    slender[70:180, 65:75] = True
+    broad = np.zeros((height, width), dtype=bool)
+    broad[55:145, 55:135] = True
+    result = select_mask(
+        np.stack([slender, broad]),
+        np.array([0.55, 0.85]),
+        box,
+        "longitudinal_crack",
+        (height, width),
+        {"mask_selection": mask_selection_config()["mask_selection"]},
+    )
+    assert result["status"] == "success"
+    assert result["selected_index"] == 0

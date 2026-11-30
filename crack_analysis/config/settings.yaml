@@ -9,8 +9,9 @@ paths:
 
 detection:
   # Default candidate for the integrated pipeline. Override with --model.
-  default_model: yolov8n_bev_finetune-2
+  default_model: yolov8n_960_crosscountry90_rigidmix-ft
   comparison_models:
+    - yolov8n_960_crosscountry90_rigidmix-ft
     - yolov8n_bev_finetune-2
     - yolov8n_bev_finetune
     - yolov8n_960_crosscountry90
@@ -31,6 +32,7 @@ sam:
   mask_selection:
     min_area_px: 30
     max_area_fraction: 0.60
+    max_image_area_warning_fraction: 0.20
     box_padding_ratio: 0.05
     min_in_box_ratio: 0.40
     min_selection_score: 0.0
@@ -42,9 +44,15 @@ sam:
       shape: 0.50
     crack:
       preferred_coverage_min: 0.005
-      preferred_coverage_max: 0.55
+      preferred_coverage_max: 0.35
       min_coverage_of_box: 0.0005
       max_components: 8
+      weights:
+        predicted_score: 0.35
+        in_box: 0.75
+        coverage: 2.0
+        fragmentation: 0.25
+        shape: 1.5
     alligator_crack:
       preferred_coverage_min: 0.02
       preferred_coverage_max: 0.75
@@ -64,8 +72,18 @@ sam:
 measurement:
   # Components smaller than this are ignored for skeleton/width estimation.
   min_component_area_px: 10
+  min_hole_area_px: 8
   width_percentile: 95
   trimmed_percentile: 5
+  branch_prune_max_ratio: 0.10
+  branch_prune_max_px: 60
+  junction_exclusion_radius_px: 1
+  max_coverage_warning_ratio: 0.35
+  max_mean_width_warning_mm: 40.0
+  max_p95_width_warning_mm: 80.0
+  main_path_diagonal_tolerance_ratio: 1.05
+  max_components_warning: 5
+  max_branches_warning: 12
 
 comparison:
   sample_images_with_detections: 8
