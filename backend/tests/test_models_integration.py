@@ -1,9 +1,24 @@
+import importlib.util
+
 import numpy as np
 import pytest
 
-from backend.app.config import DEFAULT_MODEL
+from backend.app.config import DEFAULT_MODEL, MODEL_DIR, SAM_CHECKPOINT
 from backend.app.services.sam_service import sam_manager, sam_status
 from backend.app.services.yolo_service import model_manager
+
+MODEL_INTEGRATION_READY = (
+    importlib.util.find_spec("torch") is not None
+    and importlib.util.find_spec("ultralytics") is not None
+    and importlib.util.find_spec("mobile_sam") is not None
+    and SAM_CHECKPOINT.is_file()
+    and MODEL_DIR.is_dir()
+    and any(MODEL_DIR.rglob("*.pt"))
+)
+pytestmark = pytest.mark.skipif(
+    not MODEL_INTEGRATION_READY,
+    reason="real-model integration tests require installed model dependencies and checkpoints",
+)
 
 
 def test_available_models_show_fine_tuned_checkpoints_with_legacy_names():

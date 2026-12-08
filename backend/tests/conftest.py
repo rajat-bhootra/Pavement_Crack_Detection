@@ -41,10 +41,18 @@ def tiny_jpeg() -> bytes:
 
 
 @pytest.fixture()
-def client():
+def client(monkeypatch):
     from fastapi.testclient import TestClient
 
+    from backend.app import main
     from backend.app.main import app
+
+    monkeypatch.setattr(
+        main,
+        "device_status",
+        lambda: {"cuda_available": False, "device_description": "cpu"},
+    )
+    monkeypatch.setattr(main, "sam_status", lambda: {"checkpoint_present": False})
 
     with TestClient(app) as test_client:
         yield test_client
