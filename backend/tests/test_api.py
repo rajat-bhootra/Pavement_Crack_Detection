@@ -81,7 +81,21 @@ def _manual_corners(width, height):
     ]
 
 
-def test_health_reports_device_and_models(client):
+def test_health_reports_device_and_models(client, monkeypatch):
+    from backend.app.api import routes
+
+    monkeypatch.setattr(
+        routes,
+        "device_status",
+        lambda: {"cuda_available": False, "loaded_yolo_models": []},
+    )
+    monkeypatch.setattr(routes, "sam_status", lambda: {"checkpoint_present": False})
+    monkeypatch.setattr(
+        routes.model_manager,
+        "available_models",
+        lambda: [{"has_checkpoint": True}],
+    )
+
     response = client.get("/api/health")
     assert response.status_code == 200
     body = response.json()
