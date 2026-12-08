@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import type { AnalysisSummary } from "../types";
 import { api, fileUrl } from "../services/api";
 import { formatDate } from "../lib/format";
+import { Badge, type BadgeVariant } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Card, CardContent } from "./ui/card";
+import { Spinner } from "./ui/spinner";
 import { IconHistory, IconPlus, IconTrash } from "./icons";
 
 interface Props {
@@ -11,17 +15,17 @@ interface Props {
   refreshToken?: number;
 }
 
-function statusBadge(status: string): string {
+function statusBadge(status: string): BadgeVariant {
   switch (status) {
     case "completed":
-      return "badge-success";
+      return "success";
     case "detected":
     case "segmented":
-      return "badge-blue";
+      return "info";
     case "uploaded":
-      return "badge-neutral";
+      return "secondary";
     default:
-      return "badge-warning";
+      return "warning";
   }
 }
 
@@ -65,28 +69,32 @@ export function AnalysisList({ onOpen, onNew, onError, refreshToken }: Props) {
   };
 
   return (
-    <div className="card">
-      <div className="card-body">
+    <Card>
+      <CardContent className="p-4 sm:p-5">
         {analyses === null ? (
-          <div className="loading-block">
-            <span className="spinner" /> Loading analyses…
+          <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+            <Spinner /> Loading analyses…
           </div>
         ) : analyses.length === 0 ? (
-          <div className="empty-state">
-            <IconHistory width={28} height={28} />
-            <h3>No analyses yet</h3>
-            <p>Upload a road image to run the full detection and measurement pipeline.</p>
-            <button type="button" className="btn btn-primary" onClick={onNew}>
+          <div className="flex flex-col items-center justify-center px-4 py-14 text-center">
+            <div className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-muted text-muted-foreground">
+              <IconHistory width={24} height={24} />
+            </div>
+            <h3 className="text-sm font-semibold">No analyses yet</h3>
+            <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
+              Upload a road image to run the full detection and measurement pipeline.
+            </p>
+            <Button type="button" className="mt-4" onClick={onNew}>
               <IconPlus /> Start the first analysis
-            </button>
+            </Button>
           </div>
         ) : (
-          <div className="analysis-grid">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {analyses.map((item) => (
-              <div key={item.analysis_id} className="analysis-card">
+              <div key={item.analysis_id} className="overflow-hidden rounded-lg border bg-card">
                 <button
                   type="button"
-                  className="analysis-thumb"
+                  className="group relative flex h-36 w-full items-center justify-center overflow-hidden bg-muted/30"
                   onClick={() => onOpen(item.analysis_id)}
                   title="Open analysis"
                 >
@@ -94,51 +102,59 @@ export function AnalysisList({ onOpen, onNew, onError, refreshToken }: Props) {
                     src={fileUrl(item.bev_url ?? item.original_url)}
                     alt={item.original_filename}
                     loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                   />
                 </button>
-                <div className="analysis-body">
-                  <div className="row between">
-                    <strong className="truncate" title={item.original_filename}>
+                <div className="space-y-2.5 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <strong
+                      className="min-w-0 truncate text-sm font-semibold"
+                      title={item.original_filename}
+                    >
                       {item.original_filename}
                     </strong>
-                    <span className={`badge ${statusBadge(item.status)}`}>{item.status}</span>
+                    <Badge variant={statusBadge(item.status)}>{item.status}</Badge>
                   </div>
-                  <div className="tiny muted">{formatDate(item.created_at)}</div>
-                  <dl className="kv compact">
-                    <dt>Homography</dt>
-                    <dd>{item.homography_method ?? "—"}</dd>
-                    <dt>Model</dt>
-                    <dd className="truncate">{item.model ?? "—"}</dd>
-                    <dt>Detections</dt>
-                    <dd>{item.detection_count ?? "—"}</dd>
-                    <dt>Segmented</dt>
-                    <dd>{item.segmentation_successes ?? "—"}</dd>
-                    <dt>Calibration</dt>
-                    <dd>{item.calibration_status ?? "—"}</dd>
+                  <div className="text-[11px] text-muted-foreground">
+                    {formatDate(item.created_at)}
+                  </div>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                    <dt className="text-muted-foreground">Homography</dt>
+                    <dd className="truncate text-right">{item.homography_method ?? "—"}</dd>
+                    <dt className="text-muted-foreground">Model</dt>
+                    <dd className="truncate text-right">{item.model ?? "—"}</dd>
+                    <dt className="text-muted-foreground">Detections</dt>
+                    <dd className="text-right">{item.detection_count ?? "—"}</dd>
+                    <dt className="text-muted-foreground">Segmented</dt>
+                    <dd className="text-right">{item.segmentation_successes ?? "—"}</dd>
+                    <dt className="text-muted-foreground">Calibration</dt>
+                    <dd className="text-right">{item.calibration_status ?? "—"}</dd>
                   </dl>
-                  <div className="row between">
-                    <button
+                  <div className="flex items-center justify-between gap-2 border-t pt-2">
+                    <Button
                       type="button"
-                      className="btn btn-secondary btn-sm"
+                      variant="secondary"
+                      size="sm"
                       onClick={() => onOpen(item.analysis_id)}
                     >
                       Open
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      className="btn btn-ghost btn-sm"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => remove(item)}
                       disabled={busyId === item.analysis_id}
                     >
                       <IconTrash /> Delete
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }

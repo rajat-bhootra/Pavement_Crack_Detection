@@ -38,6 +38,11 @@ def _find_checkpoint(directory: Path) -> Path | None:
 
 
 FINE_TUNED_SUFFIX = "_rigidmix-ft"
+HIDDEN_MODEL_IDS = {
+    "yolov8s_960_rigidmix-ft",
+    "yolov8n_hard_negative_v1_rigidmix-ft",
+    "yolov8n_baseline-2_rigidmix-ft",
+}
 
 
 def _display_name(model_id: str) -> str:
@@ -92,6 +97,8 @@ class ModelManager:
     def available_models(self) -> list[dict[str, Any]]:
         models: list[dict[str, Any]] = []
         for directory in _model_directories():
+            if directory.name in HIDDEN_MODEL_IDS:
+                continue
             if not directory.name.endswith(FINE_TUNED_SUFFIX):
                 continue
             checkpoint = _find_checkpoint(directory)

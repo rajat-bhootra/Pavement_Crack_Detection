@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from .api.routes import router  # noqa: E402
 from .config import (  # noqa: E402
     ANALYSES_ROOT,
+    CORS_ORIGINS,
     DATA_ROOT,
     ensure_directories,
     load_runtime_settings,
@@ -46,6 +47,7 @@ async def lifespan(app: FastAPI):
     print(f"  CUDA available: {device['cuda_available']}")
     print(f"  Default YOLO model: {runtime.default_model}")
     print(f"  MobileSAM checkpoint present: {sam['checkpoint_present']}")
+    print(f"  Public demo mode: {runtime.public_demo_mode}")
     if removed:
         print(f"  Removed {removed} expired analyses")
     print("=" * 70)
@@ -58,16 +60,17 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_default_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:4173",
-        "http://127.0.0.1:4173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=CORS_ORIGINS or _default_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

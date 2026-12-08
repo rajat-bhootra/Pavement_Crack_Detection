@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type React from "react";
 import type { Point } from "../types";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
 import { IconReset, IconUndo, IconX, IconZoomIn, IconZoomOut } from "./icons";
 
 interface Props {
@@ -251,66 +253,74 @@ export function ManualPointSelector({ imageUrl, points, onChange, onReset }: Pro
   };
 
   return (
-    <div className="selector-shell">
-      <div className="selector-toolbar">
-        <span className="point-count">{points.length} / 4 points</span>
-        <span className="tiny muted">
+    <div className="overflow-hidden rounded-lg border bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b bg-muted/20 p-2">
+        <Badge variant="secondary">{points.length} / 4 points</Badge>
+        <span className="text-[11px] text-muted-foreground">
           {points.length < 4
             ? `Next: ${LABELS[points.length]} (${LABEL_HINTS[points.length]})`
             : "Quadrilateral complete"}
         </span>
-        <span className="spacer" />
-        <button
+        <span className="hidden flex-1 sm:block" />
+        <Button
           type="button"
-          className="btn btn-secondary btn-sm"
+          variant="secondary"
+          size="sm"
           onClick={() => onChange(points.slice(0, -1))}
           disabled={points.length === 0}
         >
           <IconUndo /> Undo
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn btn-secondary btn-sm"
+          variant="secondary"
+          size="sm"
           onClick={() => onChange([])}
           disabled={points.length === 0}
         >
           <IconX /> Clear
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn btn-secondary btn-sm btn-icon"
+          variant="secondary"
+          size="icon-sm"
           title="Zoom in"
           onClick={() => zoomAt(1.25, size.width / 2, size.height / 2)}
         >
           <IconZoomIn />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn btn-secondary btn-sm btn-icon"
+          variant="secondary"
+          size="icon-sm"
           title="Zoom out"
           onClick={() => zoomAt(1 / 1.25, size.width / 2, size.height / 2)}
         >
           <IconZoomOut />
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={fit}>
+        </Button>
+        <Button type="button" variant="secondary" size="sm" onClick={fit}>
           <IconReset /> Fit
-        </button>
+        </Button>
         {onReset && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onReset}>
+          <Button type="button" variant="ghost" size="sm" onClick={onReset}>
             Reset all
-          </button>
+          </Button>
         )}
       </div>
-      <div className="selector-canvas-wrap" ref={wrapRef}>
+      <div
+        className="relative h-[360px] w-full overflow-hidden bg-[#0e1116] sm:h-[460px] lg:h-[560px]"
+        ref={wrapRef}
+      >
         <canvas
           ref={canvasRef}
+          className="block h-full w-full touch-none"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={endPointer}
           onPointerCancel={endPointer}
           onContextMenu={(event) => event.preventDefault()}
         />
-        <div className="selector-hint">
+        <div className="pointer-events-none absolute bottom-2 left-1/2 w-[calc(100%-1rem)] -translate-x-1/2 rounded-md border border-white/10 bg-black/60 px-3 py-2 text-center text-[11px] leading-relaxed text-white/80">
           Click to place P1 (top-left), P2 (top-right), P3 (bottom-right), P4
           (bottom-left). Drag a point to reposition it. Shift-drag or right-drag to
           pan, scroll to zoom.

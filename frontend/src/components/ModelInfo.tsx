@@ -2,6 +2,17 @@ import { useEffect, useState } from "react";
 import type { Health, ModelSummary } from "../types";
 import { api } from "../services/api";
 import { formatNumber } from "../lib/format";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
+import { Spinner } from "./ui/spinner";
 import { IconCpu, IconCube, IconLayers, IconReset } from "./icons";
 
 interface Props {
@@ -37,35 +48,39 @@ export function ModelInfoView({ health, onError }: Props) {
     models?.find((model) => model.id === defaultModel)?.name ?? defaultModel;
 
   return (
-    <div className="stack">
-      <div className="card">
-        <div className="card-head">
-          <div>
-            <h2>Runtime status</h2>
-            <div className="sub">
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <div className="space-y-1">
+            <CardTitle>Runtime status</CardTitle>
+            <CardDescription>
               Live device, CUDA and segmentation model information from the backend.
-            </div>
+            </CardDescription>
           </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={load}>
+          <Button type="button" variant="secondary" size="sm" onClick={load}>
             <IconReset /> Refresh
-          </button>
-        </div>
-        <div className="card-body">
-          <div className="summary-grid">
-            <div className="summary-card">
-              <span>
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-lg border bg-muted/20 p-3">
+              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <IconCpu width={13} height={13} /> Device
               </span>
-              <strong>{health?.device.device_description ?? "Unavailable"}</strong>
-              <span className="tiny muted">
+              <strong className="mt-1 block text-sm">
+                {health?.device.device_description ?? "Unavailable"}
+              </strong>
+              <span className="text-[11px] text-muted-foreground">
                 Selected: {health?.device.selected_device ?? "—"} · torch{" "}
                 {health?.device.torch_version ?? "—"}
               </span>
             </div>
-            <div className="summary-card">
-              <span>CUDA</span>
-              <strong>{health?.device.cuda_available ? "Available" : "Unavailable"}</strong>
-              <span className="tiny muted">
+            <div className="rounded-lg border bg-muted/20 p-3">
+              <span className="text-[11px] text-muted-foreground">CUDA</span>
+              <strong className="mt-1 block text-sm">
+                {health?.device.cuda_available ? "Available" : "Unavailable"}
+              </strong>
+              <span className="text-[11px] text-muted-foreground">
                 {health?.device.cuda_available
                   ? `CUDA ${health.device.cuda_version ?? "—"}${
                       health.device.gpu_name ? ` · ${health.device.gpu_name}` : ""
@@ -73,74 +88,79 @@ export function ModelInfoView({ health, onError }: Props) {
                   : "Running on CPU"}
               </span>
             </div>
-            <div className="summary-card">
-              <span>
+            <div className="rounded-lg border bg-muted/20 p-3">
+              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <IconLayers width={13} height={13} /> MobileSAM
               </span>
-              <strong>
+              <strong className="mt-1 block text-sm">
                 {health?.sam.loaded
                   ? "Loaded"
                   : health?.sam.checkpoint_present
                     ? "Ready"
                     : "Missing"}
               </strong>
-              <span className="tiny muted">
+              <span className="text-[11px] text-muted-foreground">
                 {health?.sam.model_type ?? "vit_t"} ·{" "}
                 {health?.sam.checkpoint_present ? "checkpoint present" : "no checkpoint"}
               </span>
             </div>
-            <div className="summary-card">
-              <span>
+            <div className="rounded-lg border bg-muted/20 p-3">
+              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <IconCube width={13} height={13} /> Models
               </span>
-              <strong>{health?.models.available ?? available.length}</strong>
-              <span className="tiny muted">
+              <strong className="mt-1 block text-sm">
+                {health?.models.available ?? available.length}
+              </strong>
+              <span className="text-[11px] text-muted-foreground">
                 {health?.models.count ?? models?.length ?? 0} directories · default{" "}
                 {defaultModelName || health?.models.default || "—"}
               </span>
             </div>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
-      <div className="card">
-        <div className="card-head">
-          <div>
-            <h2>YOLO checkpoints</h2>
-            <div className="sub">
-              Only models with a <span className="mono">best.pt</span> or{" "}
-              <span className="mono">last.pt</span> can run. One model is kept in GPU
+      <Card>
+        <CardHeader>
+          <div className="space-y-1">
+            <CardTitle>YOLO checkpoints</CardTitle>
+            <CardDescription>
+              Only models with a best.pt or last.pt can run. One model is kept in GPU
               memory at a time.
-            </div>
+            </CardDescription>
           </div>
-          <span className="badge badge-success">{available.length} available</span>
-        </div>
-        <div className="card-body">
+          <Badge variant="success">{available.length} available</Badge>
+        </CardHeader>
+        <CardContent className="space-y-4">
           {models === null ? (
-            <div className="loading-block">
-              <span className="spinner" /> Discovering checkpoints…
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Spinner /> Discovering checkpoints…
             </div>
           ) : available.length === 0 ? (
-            <div className="alert alert-error">No usable YOLO checkpoints were found.</div>
+            <Alert variant="destructive">
+              <AlertDescription>No usable YOLO checkpoints were found.</AlertDescription>
+            </Alert>
           ) : (
-            <div className="model-grid">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {available.map((model) => (
-                <div key={model.id} className="model-card">
-                  <div className="row between">
-                    <strong className="truncate" title={model.id}>
+                <div key={model.id} className="space-y-2 rounded-lg border p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <strong className="min-w-0 truncate text-sm" title={model.id}>
                       {model.name}
                     </strong>
-                    {model.is_default && <span className="badge badge-blue">default</span>}
+                    {model.is_default && <Badge variant="info">default</Badge>}
                   </div>
-                  <dl className="kv compact">
-                    <dt>Checkpoint</dt>
-                    <dd className="mono">{model.checkpoint_file ?? "—"}</dd>
-                    <dt>Training size</dt>
-                    <dd>{model.imgsz ?? "—"} px</dd>
-                    <dt>Epochs</dt>
-                    <dd>{model.epochs ?? "—"}</dd>
-                    <dt>Best mAP50-95</dt>
-                    <dd>{formatNumber(model.val_map50_95, 3)}</dd>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                    <dt className="text-muted-foreground">Checkpoint</dt>
+                    <dd className="truncate text-right font-mono text-[11px]">
+                      {model.checkpoint_file ?? "—"}
+                    </dd>
+                    <dt className="text-muted-foreground">Training size</dt>
+                    <dd className="text-right">{model.imgsz ?? "—"} px</dd>
+                    <dt className="text-muted-foreground">Epochs</dt>
+                    <dd className="text-right">{model.epochs ?? "—"}</dd>
+                    <dt className="text-muted-foreground">Best mAP50-95</dt>
+                    <dd className="text-right">{formatNumber(model.val_map50_95, 3)}</dd>
                   </dl>
                 </div>
               ))}
@@ -148,22 +168,22 @@ export function ModelInfoView({ health, onError }: Props) {
           )}
 
           {missing.length > 0 && (
-            <div className="alert alert-info" style={{ marginTop: 14 }}>
-              <div>
+            <Alert variant="info">
+              <AlertDescription>
                 {missing.length} training director{missing.length === 1 ? "y" : "ies"} have
                 no checkpoint and are hidden from detection:{" "}
-                <span className="mono tiny">
+                <span className="font-mono text-[11px]">
                   {missing
                     .slice(0, 6)
                     .map((model) => model.name)
                     .join(", ")}
                   {missing.length > 6 ? ", …" : ""}
                 </span>
-              </div>
-            </div>
+              </AlertDescription>
+            </Alert>
           )}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

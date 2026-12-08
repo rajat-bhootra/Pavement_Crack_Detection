@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,7 +7,21 @@
       name="description"
       content="Pavement AI — crack detection, segmentation and measurement"
     />
+    <meta name="color-scheme" content="dark light" />
     <title>Pavement AI — Crack Detection &amp; Measurement</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("pavement-theme");
+          var theme = saved === "light" || saved === "dark" ? saved : "dark";
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.classList.toggle("dark", theme === "dark");
+        } catch (error) {
+          document.documentElement.dataset.theme = "dark";
+          document.documentElement.classList.add("dark");
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

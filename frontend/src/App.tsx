@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Analysis, Health, Settings } from "./types";
 import { api, ApiError, fileUrl } from "./services/api";
+import { cn } from "./lib/utils";
 import { Sidebar, type View } from "./components/Sidebar";
 import { Stepper } from "./components/Stepper";
 import { UploadStep } from "./components/UploadStep";
@@ -10,9 +11,22 @@ import { DetectionStep } from "./components/DetectionStep";
 import { SegmentationStep } from "./components/SegmentationStep";
 import { ResultsStep } from "./components/ResultsStep";
 import { AnalysisList } from "./components/AnalysisList";
-import { ModelInfoView } from "./components/ModelInfo";
 import { SettingsPanel } from "./components/SettingsPanel";
-import { IconAlert, IconArrowRight, IconCheck, IconPlus, IconX } from "./components/icons";
+import { Alert, AlertDescription, AlertTitle } from "./components/ui/alert";
+import { Badge } from "./components/ui/badge";
+import { Button } from "./components/ui/button";
+import { Card, CardContent } from "./components/ui/card";
+import { Spinner } from "./components/ui/spinner";
+import {
+  IconAlert,
+  IconArrowRight,
+  IconCheck,
+  IconInfo,
+  IconMoon,
+  IconPlus,
+  IconSun,
+  IconX,
+} from "./components/icons";
 
 const STEPS = [
   "Upload",
@@ -26,9 +40,15 @@ const STEPS = [
 const VIEW_TITLES: Record<View, string> = {
   new: "New analysis",
   analyses: "Previous analyses",
-  models: "Model information",
   settings: "Settings",
 };
+
+type Theme = "dark" | "light";
+const THEME_KEY = "pavement-theme";
+
+function initialTheme(): Theme {
+  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+}
 
 interface Toast {
   type: "success" | "error" | "info";
@@ -58,6 +78,7 @@ export default function App() {
   const [toast, setToast] = useState<Toast | null>(null);
   const [loadingAnalysis, setLoadingAnalysis] = useState(false);
   const [listToken, setListToken] = useState(0);
+  const [theme, setTheme] = useState<Theme>(initialTheme);
 
   const showError = useCallback((error: unknown) => {
     setToast({ type: "error", message: errorMessage(error) });
@@ -88,6 +109,15 @@ export default function App() {
     );
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.classList.toggle("dark", theme === "dark");
+    try {
+      window.localStorage.setItem(THEME_KEY, theme);
+    } catch {}
+  }, [theme]);
 
   const enabledUpTo = useMemo(() => {
     if (!analysis) return 0;
@@ -147,21 +177,18 @@ export default function App() {
   };
 
   const guard = (message: string, target: number, label: string) => (
-    <div className="card">
-      <div className="card-body stack">
-        <div className="alert alert-warning">
-          <div>
-            <strong>This step is not available yet.</strong>
-            <div>{message}</div>
-          </div>
-        </div>
-        <div className="row">
-          <button type="button" className="btn btn-primary" onClick={() => setStep(target)}>
-            <IconArrowRight /> {label}
-          </button>
-        </div>
-      </div>
-    </div>
+    <Card>
+      <CardContent className="space-y-4 p-5">
+        <Alert variant="warning">
+          <IconAlert />
+          <AlertTitle>This step is not available yet.</AlertTitle>
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+        <Button onClick={() => setStep(target)}>
+          <IconArrowRight /> {label}
+        </Button>
+      </CardContent>
+    </Card>
   );
 
   const renderStep = () => {
@@ -226,100 +253,118 @@ export default function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className="min-h-screen bg-background text-foreground">
       <Sidebar view={view} onChange={setView} />
-      <main className="main">
-        <div className="topbar">
-          <div>
-            <div className="topbar-title">{VIEW_TITLES[view]}</div>
-            <div className="topbar-sub">
-              Pavement crack detection, segmentation and calibrated measurement
+
+      <main className="min-w-0 lg:pl-64">
+        <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-sm font-semibold">{VIEW_TITLES[view]}</h1>
+              <p className="truncate text-xs text-muted-foreground">
+                Pavement crack detection, segmentation and calibrated measurement
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setTheme((value) => (value === "dark" ? "light" : "dark"))}
+                aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+              >
+                {theme === "dark" ? <IconSun /> : <IconMoon />}
+              </Button>
+              {view !== "new" && (
+                <Button type="button" size="sm" onClick={startNew}>
+                  <IconPlus /> New analysis
+                </Button>
+              )}
             </div>
           </div>
-          <div className="row">
-            {view !== "new" && (
-              <button type="button" className="btn btn-primary btn-sm" onClick={startNew}>
-                <IconPlus /> New analysis
-              </button>
-            )}
-          </div>
-        </div>
+        </header>
 
-        <div className="content">
+        <div className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:px-6 sm:py-6">
           {view === "new" && (
             <>
               {healthLoaded && !health && (
-                <div className="alert alert-error" style={{ marginBottom: 16 }}>
-                  <div>
-                    <strong>Backend unreachable.</strong> Start it with{" "}
-                    <span className="mono">
+                <Alert variant="destructive">
+                  <IconAlert />
+                  <AlertTitle>Backend unreachable.</AlertTitle>
+                  <AlertDescription>
+                    Start it with{" "}
+                    <code className="rounded bg-black/10 px-1 py-0.5 font-mono text-[11px] dark:bg-white/10">
                       .venv-sam/bin/uvicorn backend.app.main:app --port 8000
-                    </span>
+                    </code>
                     .
-                  </div>
-                </div>
+                  </AlertDescription>
+                </Alert>
               )}
 
               {loadingAnalysis && (
-                <div className="card" style={{ marginBottom: 16 }}>
-                  <div className="card-body loading-block">
-                    <span className="spinner" /> Loading analysis…
-                  </div>
-                </div>
+                <Card>
+                  <CardContent className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+                    <Spinner /> Loading analysis…
+                  </CardContent>
+                </Card>
               )}
 
               {analysis && (
-                <div className="analysis-banner">
-                  <div className="analysis-banner-main">
-                    <div className="analysis-thumb-sm">
-                      <img
-                        src={fileUrl(analysis.original_url)}
-                        alt={analysis.original_filename}
-                      />
-                    </div>
-                    <div>
-                      <strong className="truncate">{analysis.original_filename}</strong>
-                      <div className="tiny muted">
-                        {analysis.image_width} × {analysis.image_height} px ·{" "}
-                        {analysis.homography
-                          ? `${analysis.homography.method} homography`
-                          : "awaiting homography"}
-                        {analysis.homography
-                          ? ` · ${analysis.homography.calibration_status.replace("_", " ")}`
-                          : ""}
+                <Card>
+                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="h-14 w-20 shrink-0 overflow-hidden rounded-md border bg-muted">
+                        <img
+                          src={fileUrl(analysis.original_url)}
+                          alt={analysis.original_filename}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold">
+                          {analysis.original_filename}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {analysis.image_width} × {analysis.image_height} px ·{" "}
+                          {analysis.homography
+                            ? `${analysis.homography.method} homography`
+                            : "awaiting homography"}
+                          {analysis.homography
+                            ? ` · ${analysis.homography.calibration_status.replace("_", " ")}`
+                            : ""}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="row">
-                    {analysis.homography?.bev_url && (
-                      <span className="badge badge-blue">
-                        BEV {analysis.homography.bev_width}×{analysis.homography.bev_height}
-                      </span>
-                    )}
-                    {analysis.detection && (
-                      <span
-                        className={`badge ${
-                          analysis.detection.count > 0 ? "badge-success" : "badge-warning"
-                        }`}
-                      >
-                        {analysis.detection.count} detection
-                        {analysis.detection.count === 1 ? "" : "s"}
-                      </span>
-                    )}
-                    {analysis.segmentation && (
-                      <span className="badge badge-purple">
-                        {analysis.segmentation.successes} segmented
-                      </span>
-                    )}
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={startNew}>
-                      Start over
-                    </button>
-                  </div>
-                </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {analysis.homography?.bev_url && (
+                        <Badge variant="info">
+                          BEV {analysis.homography.bev_width}×{analysis.homography.bev_height}
+                        </Badge>
+                      )}
+                      {analysis.detection && (
+                        <Badge
+                          variant={analysis.detection.count > 0 ? "success" : "warning"}
+                        >
+                          {analysis.detection.count} detection
+                          {analysis.detection.count === 1 ? "" : "s"}
+                        </Badge>
+                      )}
+                      {analysis.segmentation && (
+                        <Badge variant="purple">
+                          {analysis.segmentation.successes} segmented
+                        </Badge>
+                      )}
+                      <Button type="button" variant="ghost" size="sm" onClick={startNew}>
+                        Start over
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
               )}
 
-              <div className="card" style={{ marginBottom: 18 }}>
-                <div className="card-body" style={{ padding: "14px 18px" }}>
+              <Card>
+                <CardContent className="p-2 sm:p-3">
                   <Stepper
                     steps={STEPS}
                     current={step}
@@ -327,8 +372,8 @@ export default function App() {
                     enabledUpTo={enabledUpTo}
                     onSelect={setStep}
                   />
-                </div>
-              </div>
+                </CardContent>
+              </Card>
 
               {renderStep()}
             </>
@@ -343,8 +388,6 @@ export default function App() {
             />
           )}
 
-          {view === "models" && <ModelInfoView health={health} onError={showError} />}
-
           {view === "settings" && (
             <SettingsPanel onSaved={onSettingsSaved} onError={showError} />
           )}
@@ -352,20 +395,42 @@ export default function App() {
       </main>
 
       {toast && (
-        <div className={`toast ${toast.type}`} role="status">
-          <span className="toast-icon">
+        <div
+          className={cn(
+            "fixed bottom-4 right-4 z-[100] flex w-[calc(100%-2rem)] max-w-sm items-start gap-2.5 rounded-lg border bg-card p-3 text-sm shadow-lg animate-fade-in",
+            toast.type === "error" && "border-destructive/40",
+            toast.type === "success" && "border-emerald-500/30",
+          )}
+          role="status"
+        >
+          <span
+            className={cn(
+              "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
+              toast.type === "success"
+                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"
+                : toast.type === "error"
+                  ? "bg-destructive/10 text-destructive"
+                  : "bg-sky-500/10 text-sky-600 dark:text-sky-300",
+            )}
+          >
             {toast.type === "success" ? (
               <IconCheck width={14} height={14} />
             ) : toast.type === "error" ? (
               <IconAlert width={14} height={14} />
             ) : (
-              <IconAlert width={14} height={14} />
+              <IconInfo width={14} height={14} />
             )}
           </span>
-          <span>{toast.message}</span>
-          <button type="button" className="toast-close" onClick={() => setToast(null)}>
+          <span className="flex-1 leading-relaxed">{toast.message}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss notification"
+          >
             <IconX width={13} height={13} />
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -1,6 +1,26 @@
 import { useEffect, useState } from "react";
 import type { ModelSummary, Settings, SettingsResponse } from "../types";
 import { api, ApiError } from "../services/api";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
+import { Slider } from "./ui/slider";
+import { Spinner } from "./ui/spinner";
 import { IconCheck, IconReset } from "./icons";
 
 interface Props {
@@ -79,109 +99,130 @@ export function SettingsPanel({ onSaved, onError }: Props) {
   const availableModels = models.filter((model) => model.has_checkpoint);
 
   return (
-    <div className="card">
-      <div className="card-head">
-        <div>
-          <h2>Settings</h2>
-        </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>Settings</CardTitle>
         {saved && (
-          <span className="badge badge-success">
+          <Badge variant="success">
             <IconCheck width={12} height={12} /> Saved
-          </span>
+          </Badge>
         )}
-      </div>
-      <div className="card-body stack">
+      </CardHeader>
+      <CardContent className="space-y-5">
         {loading ? (
-          <div className="loading-block">
-            <span className="spinner" /> Loading settings…
+          <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+            <Spinner /> Loading settings…
           </div>
         ) : (
           <>
-            <div className="form-grid cols-2">
-              <div className="field">
-                <label htmlFor="default-model">Default YOLO model</label>
-                <select
-                  id="default-model"
-                  className="select"
-                  value={settings.default_model}
-                  onChange={(event) => update("default_model", event.target.value)}
+            <div className="grid gap-5 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="default-model">Default YOLO model</Label>
+                <Select
+                  value={settings.default_model || undefined}
+                  onValueChange={(value) => update("default_model", value)}
+                  disabled={availableModels.length === 0}
                 >
-                  {availableModels.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="default-model">
+                    <SelectValue placeholder="No models available" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableModels.map((model) => (
+                      <SelectItem key={model.id} value={model.id}>
+                        {model.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="field">
-                <label htmlFor="default-device">Default device</label>
-                <select
-                  id="default-device"
-                  className="select"
+
+              <div className="space-y-1.5">
+                <Label htmlFor="default-device">Default device</Label>
+                <Select
                   value={settings.device}
-                  onChange={(event) => update("device", event.target.value)}
+                  onValueChange={(value) => update("device", value)}
                 >
-                  <option value="auto">Automatic</option>
-                  <option value="cuda:0">CUDA GPU</option>
-                  <option value="cpu">CPU</option>
-                </select>
+                  <SelectTrigger id="default-device">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Automatic</SelectItem>
+                    <SelectItem value="cuda:0">CUDA GPU</SelectItem>
+                    <SelectItem value="cpu">CPU</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="field">
-                <label htmlFor="default-confidence">
-                  Default confidence · {settings.confidence.toFixed(2)}
-                </label>
-                <input
-                  id="default-confidence"
-                  type="range"
-                  min="0.05"
-                  max="0.95"
-                  step="0.05"
-                  value={settings.confidence}
-                  onChange={(event) => update("confidence", Number(event.target.value))}
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label>Default confidence</Label>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {settings.confidence.toFixed(2)}
+                  </span>
+                </div>
+                <Slider
+                  min={0.05}
+                  max={0.95}
+                  step={0.05}
+                  value={[settings.confidence]}
+                  onValueChange={([value]) => update("confidence", value)}
+                  aria-label="Default confidence"
                 />
               </div>
-              <div className="field">
-                <label htmlFor="default-iou">Default NMS IoU · {settings.iou.toFixed(2)}</label>
-                <input
-                  id="default-iou"
-                  type="range"
-                  min="0.1"
-                  max="0.95"
-                  step="0.05"
-                  value={settings.iou}
-                  onChange={(event) => update("iou", Number(event.target.value))}
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label>Default NMS IoU</Label>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {settings.iou.toFixed(2)}
+                  </span>
+                </div>
+                <Slider
+                  min={0.1}
+                  max={0.95}
+                  step={0.05}
+                  value={[settings.iou]}
+                  onValueChange={([value]) => update("iou", value)}
+                  aria-label="Default NMS IoU"
                 />
               </div>
-              <div className="field">
-                <label htmlFor="default-imgsz">Default inference size (px)</label>
-                <select
-                  id="default-imgsz"
-                  className="select"
-                  value={settings.imgsz}
-                  onChange={(event) => update("imgsz", Number(event.target.value))}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="default-imgsz">Default inference size (px)</Label>
+                <Select
+                  value={String(settings.imgsz)}
+                  onValueChange={(value) => update("imgsz", Number(value))}
                 >
-                  <option value={640}>640</option>
-                  <option value={960}>960</option>
-                  <option value={1280}>1280</option>
-                </select>
+                  <SelectTrigger id="default-imgsz">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="640">640</SelectItem>
+                    <SelectItem value="960">960</SelectItem>
+                    <SelectItem value="1280">1280</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="field">
-                <label htmlFor="retention">Retention (days)</label>
-                <input
+
+              <div className="space-y-1.5">
+                <Label htmlFor="retention">Retention (days)</Label>
+                <Input
                   id="retention"
-                  className="input"
                   type="number"
                   min={0}
                   max={3650}
                   value={settings.retention_days}
                   onChange={(event) => update("retention_days", Number(event.target.value))}
                 />
-                <span className="hint">0 disables automatic cleanup</span>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  0 disables automatic cleanup
+                </p>
               </div>
-              <div className="field">
-                <label>Default BEV output width (px)</label>
-                <input
-                  className="input"
+
+              <div className="space-y-1.5">
+                <Label htmlFor="output-width">Default BEV output width (px)</Label>
+                <Input
+                  id="output-width"
                   type="number"
                   min={64}
                   max={3000}
@@ -189,43 +230,48 @@ export function SettingsPanel({ onSaved, onError }: Props) {
                   onChange={(event) => update("output_width", Number(event.target.value))}
                 />
               </div>
-              <div className="field">
-                <label>Default BEV output height (px)</label>
-                <input
-                  className="input"
+
+              <div className="space-y-1.5">
+                <Label htmlFor="output-height">Default BEV output height (px)</Label>
+                <Input
+                  id="output-height"
                   type="number"
                   min={64}
                   max={3000}
                   value={settings.output_height}
                   onChange={(event) => update("output_height", Number(event.target.value))}
                 />
-                <span className="hint">
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
                   Derived from physical aspect ratio when both dimensions are supplied.
-                </span>
+                </p>
               </div>
             </div>
 
-            {localError && <div className="alert alert-error">{localError}</div>}
+            {localError && (
+              <Alert variant="destructive">
+                <AlertDescription>{localError}</AlertDescription>
+              </Alert>
+            )}
 
-            <div className="row between">
-              <button
+            <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <Button
                 type="button"
-                className="btn btn-ghost"
+                variant="ghost"
                 onClick={() => {
                   setSettings(DEFAULTS);
                   setSaved(false);
                 }}
               >
                 <IconReset /> Reset form to defaults
-              </button>
-              <button type="button" className="btn btn-primary" onClick={save} disabled={saving}>
-                {saving ? <span className="spinner light" /> : <IconCheck />}
+              </Button>
+              <Button type="button" onClick={save} disabled={saving}>
+                {saving ? <Spinner /> : <IconCheck />}
                 {saving ? "Saving…" : "Save settings"}
-              </button>
+              </Button>
             </div>
           </>
         )}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }

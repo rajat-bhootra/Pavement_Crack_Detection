@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pavement-ai"
+version = "0.1.0"
+description = "Pavement crack detection, segmentation, and measurement web app"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30,<1",
+  "python-multipart>=0.0.9",
+  "pydantic>=2.7,<3",
+  "numpy>=1.24,<3",
+  "opencv-python-headless>=4.8,<5",
+  "PyYAML>=6.0",
+  "scikit-image>=0.24,<1",
+  "ultralytics>=8.2,<9",
+  "torch>=2.2",
+  "torchvision>=0.17",
+  "mobile_sam @ git+https://github.com/ChaoningZhang/MobileSAM.git@f706ad9c4eb7f219c00d9050e46328518ffb65d2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "httpx>=0.27",
+]
+
+[tool.setuptools.packages.find]
+include = ["backend*", "crack_analysis*", "src*"]

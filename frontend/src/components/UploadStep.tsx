@@ -2,6 +2,17 @@ import { useRef, useState } from "react";
 import type React from "react";
 import type { Analysis } from "../types";
 import { api, ApiError } from "../services/api";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
+import { Spinner } from "./ui/spinner";
 import { IconImage, IconUpload, IconX } from "./icons";
 
 interface Props {
@@ -91,25 +102,25 @@ export function UploadStep({ onUploaded, onError }: Props) {
   };
 
   return (
-    <div className="card">
-      <div className="card-head">
-        <div>
-          <h2>Upload a road image</h2>
-          <div className="sub">
-            The original file is stored unchanged. JPG, JPEG, PNG, WEBP or BMP, up
-            to 25 MB.
-          </div>
+    <Card>
+      <CardHeader>
+        <div className="space-y-1">
+          <CardTitle>Upload a road image</CardTitle>
+          <CardDescription>
+            The original file is stored unchanged. JPG, JPEG, PNG, WEBP or BMP, up to
+            25 MB.
+          </CardDescription>
         </div>
         {selection && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={clear}>
+          <Button type="button" variant="secondary" size="sm" onClick={clear}>
             <IconX /> Replace image
-          </button>
+          </Button>
         )}
-      </div>
-      <div className="card-body stack">
+      </CardHeader>
+      <CardContent className="space-y-4">
         <input
           ref={inputRef}
-          className="hidden-input"
+          className="hidden"
           type="file"
           accept={ACCEPTED.join(",")}
           onChange={(event) => {
@@ -120,7 +131,11 @@ export function UploadStep({ onUploaded, onError }: Props) {
 
         {!selection && (
           <div
-            className={`dropzone ${dragging ? "dragging" : ""}`}
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors ${
+              dragging
+                ? "border-primary bg-primary/5"
+                : "border-border bg-muted/20 hover:border-primary/50 hover:bg-primary/5"
+            }`}
             onClick={pick}
             onDragOver={(event) => {
               event.preventDefault();
@@ -131,66 +146,81 @@ export function UploadStep({ onUploaded, onError }: Props) {
             role="button"
             tabIndex={0}
             onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") pick();
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                pick();
+              }
             }}
           >
-            <div className="dropzone-icon">
+            <div className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary">
               <IconUpload width={22} height={22} />
             </div>
-            <h3>Drag and drop an image here</h3>
-            <p>or click to browse your files</p>
+            <h3 className="text-sm font-semibold">Drag and drop an image here</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              or click to browse your files
+            </p>
           </div>
         )}
 
         {selection && (
-          <div className="split">
-            <div className="image-card">
-              <div className="image-card-head">
-                <span>Preview</span>
-                <span className="badge badge-neutral">
-                  <IconImage width={12} height={12} /> {selection.file.name}
-                </span>
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]">
+            <div className="overflow-hidden rounded-lg border bg-muted/20">
+              <div className="flex items-center justify-between gap-2 border-b bg-card px-3 py-2">
+                <span className="text-xs font-medium">Preview</span>
+                <Badge variant="outline" className="max-w-[60%]">
+                  <IconImage width={12} height={12} />
+                  <span className="truncate">{selection.file.name}</span>
+                </Badge>
               </div>
-              <div className="image-frame">
-                <img src={selection.url} alt="Selected road" />
+              <div className="flex min-h-[220px] items-center justify-center p-2">
+                <img
+                  src={selection.url}
+                  alt="Selected road"
+                  className="max-h-[420px] w-full rounded object-contain"
+                />
               </div>
             </div>
-            <div className="stack">
-              <div>
-                <div className="section-title">Image details</div>
-                <dl className="kv">
-                  <dt>Filename</dt>
-                  <dd>{selection.file.name}</dd>
-                  <dt>Dimensions</dt>
-                  <dd>
+            <div className="flex flex-col gap-4">
+              <div className="space-y-3">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Image details
+                </div>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                  <dt className="text-muted-foreground">Filename</dt>
+                  <dd className="truncate text-right" title={selection.file.name}>
+                    {selection.file.name}
+                  </dd>
+                  <dt className="text-muted-foreground">Dimensions</dt>
+                  <dd className="text-right">
                     {selection.width} × {selection.height} px
                   </dd>
-                  <dt>File size</dt>
-                  <dd>{(selection.file.size / (1024 * 1024)).toFixed(2)} MB</dd>
-                  <dt>Type</dt>
-                  <dd>{selection.file.type || "image"}</dd>
+                  <dt className="text-muted-foreground">File size</dt>
+                  <dd className="text-right">
+                    {(selection.file.size / (1024 * 1024)).toFixed(2)} MB
+                  </dd>
+                  <dt className="text-muted-foreground">Type</dt>
+                  <dd className="text-right">{selection.file.type || "image"}</dd>
                 </dl>
               </div>
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={upload}
-                  disabled={busy}
-                >
-                  {busy ? <span className="spinner light" /> : <IconUpload />}
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" onClick={upload} disabled={busy}>
+                  {busy ? <Spinner /> : <IconUpload />}
                   {busy ? "Uploading…" : "Upload and continue"}
-                </button>
-                <button type="button" className="btn btn-secondary" onClick={pick}>
+                </Button>
+                <Button type="button" variant="secondary" onClick={pick}>
                   Choose another
-                </button>
+                </Button>
               </div>
             </div>
           </div>
         )}
 
-        {localError && <div className="alert alert-error">{localError}</div>}
-      </div>
-    </div>
+        {localError && (
+          <Alert variant="destructive">
+            <AlertDescription>{localError}</AlertDescription>
+          </Alert>
+        )}
+      </CardContent>
+    </Card>
   );
 }

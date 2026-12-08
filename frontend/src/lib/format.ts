@@ -10,14 +10,16 @@ export const CLASS_OPTIONS = Object.entries(CLASS_NAMES).map(([id, name]) => ({
   name,
 }));
 
-const CLASS_BADGES = ["badge-blue", "badge-purple", "badge-warning", "badge-success"];
+export type ClassBadgeVariant = "info" | "purple" | "warning" | "success";
+
+const CLASS_BADGES: ClassBadgeVariant[] = ["info", "purple", "warning", "success"];
 
 export function className(classId: number, fallback?: string | null): string {
   return fallback || CLASS_NAMES[classId] || `Class ${classId}`;
 }
 
-export function classBadge(classId: number): string {
-  return CLASS_BADGES[classId] ?? "badge-neutral";
+export function classBadge(classId: number): ClassBadgeVariant {
+  return CLASS_BADGES[classId] ?? "info";
 }
 
 export function formatNumber(

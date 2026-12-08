@@ -16,6 +16,13 @@ def test_available_models_show_fine_tuned_checkpoints_with_legacy_names():
     assert "yolov8n_bev_finetune-2" not in models
 
 
+def test_available_models_hide_removed_models():
+    models = {model["id"] for model in model_manager.available_models()}
+    assert "yolov8s_960_rigidmix-ft" not in models
+    assert "yolov8n_hard_negative_v1_rigidmix-ft" not in models
+    assert "yolov8n_baseline-2_rigidmix-ft" not in models
+
+
 def test_checkpoint_metadata_has_expected_classes():
     info = model_manager.model_info("yolov8n_bev_finetune-2")
     names = list(info["class_names"].values())

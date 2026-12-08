@@ -8,10 +8,20 @@ import {
   formatMeters,
   formatMillimetres,
   formatNumber,
-  formatPercent,
   formatPx,
 } from "../lib/format";
 import { ImageCard } from "./ImageCard";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
+import { Checkbox } from "./ui/checkbox";
+import { Spinner } from "./ui/spinner";
 import { IconArrowRight, IconLayers } from "./icons";
 
 interface Props {
@@ -30,67 +40,29 @@ function metricRows(item: SegmentationItem): { label: string; value: string }[] 
 
   if (meaningfulLength) {
     rows.push({
-      label: "Main path length",
+      label: "Length",
       value: calibrated
         ? formatMeters(measurement.physical_main_path_m ?? measurement.physical_length_m)
         : formatPx(measurement.main_path_length_px ?? measurement.skeleton_length_px),
     });
     rows.push({
-      label: "Total network length",
-      value: calibrated
-        ? formatMeters(measurement.physical_network_length_m)
-        : formatPx(measurement.network_length_px ?? measurement.skeleton_length_px),
-    });
-    rows.push({
-      label: "Pruned network length",
-      value: calibrated
-        ? formatMeters(measurement.physical_pruned_network_length_m)
-        : formatPx(measurement.pruned_network_length_px),
-    });
-    rows.push({
-      label: "Mean width",
+      label: "Width",
       value: calibrated
         ? formatMillimetres(measurement.physical_mean_width_mm)
         : formatPx(measurement.mean_width_px),
     });
-    rows.push({
-      label: "p95 width",
-      value: calibrated
-        ? formatMillimetres(measurement.physical_p95_width_mm)
-        : formatPx(measurement.p95_width_px),
-    });
-    rows.push({
-      label: "Branches / junctions",
-      value: `${measurement.branch_count ?? "—"} / ${measurement.junction_pixels ?? "—"}`,
-    });
   } else {
     rows.push({
-      label: "Area",
-      value: calibrated
-        ? formatArea(measurement.physical_area_m2)
-        : formatPx(measurement.mask_area_px),
-    });
-    rows.push({
-      label: "Bounding box",
-      value: calibrated
-        ? `${formatNumber(measurement.physical_bbox_width_m, 2)} × ${formatNumber(
-            measurement.physical_bbox_height_m,
-            2,
-          )} m`
-        : `${formatNumber(measurement.bbox_width_px, 0)} × ${formatNumber(
-            measurement.bbox_height_px,
-            0,
-          )} px`,
+      label: "Width / diameter",
+      value: formatPx(measurement.equivalent_diameter_px),
     });
   }
 
   rows.push({
-    label: "Mask coverage in box",
-    value: formatPercent(measurement.coverage_ratio_in_yolo_box, 1),
-  });
-  rows.push({
-    label: "Connected components",
-    value: String(measurement.connected_components ?? "—"),
+    label: "Area",
+    value: calibrated
+      ? formatArea(measurement.physical_area_m2)
+      : `${formatNumber(measurement.mask_area_px, 0)} px²`,
   });
   return rows;
 }
@@ -135,167 +107,122 @@ export function SegmentationStep({ analysis, onAnalysis, onNext, onError }: Prop
   const successes = segmentation?.items.filter((item) => item.status === "success") ?? [];
 
   return (
-    <div className="stack">
-      <div className="card">
-        <div className="card-head">
-          <div>
-            <h2>Segment damage with MobileSAM</h2>
-          </div>
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Segment damage with MobileSAM</CardTitle>
           {segmentation && (
-            <span className="badge badge-neutral">
+            <Badge variant="secondary">
               {segmentation.successes}/{segmentation.attempted} segmented
-            </span>
+            </Badge>
           )}
-        </div>
-        <div className="card-body stack">
-          <div className="section-title">Detections to segment</div>
-          <div className="selection-grid">
-            {detections.map((item) => (
-              <label
-                key={item.detection_id}
-                className={`selection-item ${selected.includes(item.detection_id) ? "selected" : ""}`}
-              >
-                <input
-                  type="checkbox"
-                  checked={selected.includes(item.detection_id)}
-                  onChange={() => toggle(item.detection_id)}
-                />
-                <span className={`badge ${classBadge(item.class_id)}`}>
-                  #{item.detection_id}
-                </span>
-                <span>{classLabel(item.class_id, item.class_name)}</span>
-                <span className="muted tiny">{formatNumber(item.confidence, 2)}</span>
-              </label>
-            ))}
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Detections to segment
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {detections.map((item) => (
+                <label
+                  key={item.detection_id}
+                  className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ${
+                    selected.includes(item.detection_id)
+                      ? "border-primary/50 bg-primary/5"
+                      : "hover:bg-muted/40"
+                  }`}
+                >
+                  <Checkbox
+                    checked={selected.includes(item.detection_id)}
+                    onCheckedChange={() => toggle(item.detection_id)}
+                  />
+                  <Badge variant={classBadge(item.class_id)}>#{item.detection_id}</Badge>
+                  <span className="min-w-0 flex-1 truncate">
+                    {classLabel(item.class_id, item.class_name)}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {formatNumber(item.confidence, 2)}
+                  </span>
+                </label>
+              ))}
+            </div>
           </div>
 
-          {localError && <div className="alert alert-error">{localError}</div>}
+          {localError && (
+            <Alert variant="destructive">
+              <AlertDescription>{localError}</AlertDescription>
+            </Alert>
+          )}
 
-          <div className="row between">
-            <div className="tiny muted">
+          <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-xs text-muted-foreground">
               {selected.length} of {detections.length} selected
             </div>
-            <button
+            <Button
               type="button"
-              className="btn btn-primary"
               onClick={run}
               disabled={busy || detections.length === 0}
             >
-              {busy ? <span className="spinner light" /> : <IconLayers />}
+              {busy ? <Spinner /> : <IconLayers />}
               {busy ? "Segmenting…" : segmentation ? "Re-run segmentation" : "Run segmentation"}
-            </button>
+            </Button>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {segmentation && (
-        <div className="card">
-          <div className="card-head">
-            <div>
-              <h2>Segmentation results</h2>
-              <div className="sub">
-                {segmentation.successes} success · {segmentation.failures} failed ·{" "}
-                {formatNumber(segmentation.sam_time_s, 2)} s
-              </div>
-            </div>
-            <span
-              className={`badge ${
-                segmentation.failures === 0 ? "badge-success" : "badge-warning"
-              }`}
-            >
-              {segmentation.status}
-            </span>
-          </div>
-          <div className="card-body stack">
+        <Card>
+          <CardHeader>
+            <CardTitle>Segmentation results</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-5">
             {segmentation.overview_url && (
               <ImageCard
                 title="Combined segmentation overview"
                 src={segmentation.overview_url}
-                subtitle="Green masks, red skeletons, magenta detection boxes"
+                subtitle="Segmentation masks and detection boxes"
               />
             )}
 
             {segmentation.failures > 0 && (
-              <div className="alert alert-warning">
-                <div>
-                  {segmentation.failures} detection
-                  {segmentation.failures === 1 ? "" : "s"} could not be segmented. The
-                  reason is shown per item below; the remaining results are still
-                  valid.
-                </div>
+              <div className="text-xs text-muted-foreground">
+                {segmentation.failures} detection
+                {segmentation.failures === 1 ? "" : "s"} could not be segmented.
               </div>
             )}
 
-            <div className="seg-grid">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {segmentation.items.map((item) => (
-                <div key={item.detection_id} className="seg-item">
-                  <div className="row between">
-                    <span className={`badge ${classBadge(item.class_id)}`}>
+                <div key={item.detection_id} className="space-y-3 rounded-lg border p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant={classBadge(item.class_id)}>
                       #{item.detection_id} {classLabel(item.class_id, item.class_name)}
-                    </span>
-                    <span
-                      className={`badge ${
-                        item.status === "success" ? "badge-success" : "badge-error"
-                      }`}
+                    </Badge>
+                    <Badge
+                      variant={item.status === "success" ? "success" : "destructive"}
                     >
                       {item.status}
-                    </span>
+                    </Badge>
                   </div>
                   {item.combined_url ? (
-                    <div className="image-frame compact">
+                    <div className="flex min-h-[140px] items-center justify-center overflow-hidden rounded-md border bg-muted/10 p-2">
                       <img
                         src={fileUrl(item.combined_url)}
                         alt={`Segmentation ${item.detection_id}`}
+                        className="mx-auto block h-auto max-h-[300px] w-auto max-w-full rounded object-contain"
                       />
                     </div>
                   ) : (
-                    <div className="image-empty">{item.reason ?? "Segmentation failed"}</div>
-                  )}
-                  {item.status === "success" && (
-                    <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                      {item.original_mask_url && (
-                        <a href={fileUrl(item.original_mask_url)} target="_blank" rel="noreferrer">
-                          original mask
-                        </a>
-                      )}
-                      {item.processed_mask_url && (
-                        <a href={fileUrl(item.processed_mask_url)} target="_blank" rel="noreferrer">
-                          processed mask
-                        </a>
-                      )}
-                      {item.pruned_skeleton_url && (
-                        <a href={fileUrl(item.pruned_skeleton_url)} target="_blank" rel="noreferrer">
-                          pruned skeleton
-                        </a>
-                      )}
-                      {item.main_path_url && (
-                        <a href={fileUrl(item.main_path_url)} target="_blank" rel="noreferrer">
-                          main path
-                        </a>
-                      )}
-                      {item.diagnostic_overlay_url && (
-                        <a href={fileUrl(item.diagnostic_overlay_url)} target="_blank" rel="noreferrer">
-                          diagnostics
-                        </a>
-                      )}
-                    </div>
-                  )}
-                  {[...(item.warnings ?? []), ...(item.measurement?.validation?.warnings ?? [])].length > 0 && (
-                    <div className="alert alert-warning tiny">
-                      {[
-                        ...(item.warnings ?? []),
-                        ...(item.measurement?.validation?.warnings ?? []),
-                      ].map((warning, index) => (
-                        <div key={`${item.detection_id}-warning-${index}`}>{warning}</div>
-                      ))}
+                    <div className="flex min-h-[140px] items-center justify-center rounded-md border bg-muted/10 px-3 text-center text-xs text-muted-foreground">
+                      {item.reason ?? "Segmentation failed"}
                     </div>
                   )}
                   {item.measurement && (
-                    <dl className="kv">
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                       {metricRows(item).map((row) => (
-                        <div key={row.label} style={{ display: "contents" }}>
-                          <dt>{row.label}</dt>
-                          <dd>{row.value}</dd>
+                        <div key={row.label} className="contents">
+                          <dt className="text-muted-foreground">{row.label}</dt>
+                          <dd className="text-right">{row.value}</dd>
                         </div>
                       ))}
                     </dl>
@@ -305,14 +232,14 @@ export function SegmentationStep({ analysis, onAnalysis, onNext, onError }: Prop
             </div>
 
             {successes.length > 0 && (
-              <div className="row end">
-                <button type="button" className="btn btn-primary" onClick={onNext}>
+              <div className="flex justify-end">
+                <Button type="button" onClick={onNext}>
                   <IconArrowRight /> Continue to results
-                </button>
+                </Button>
               </div>
             )}
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

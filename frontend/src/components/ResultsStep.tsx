@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Analysis, Results, SegmentationItem } from "../types";
-import { api, fileUrl, reportUrl } from "../services/api";
+import { api, reportUrl } from "../services/api";
 import {
   classBadge,
   className as classLabel,
@@ -8,10 +8,28 @@ import {
   formatMeters,
   formatMillimetres,
   formatNumber,
-  formatPercent,
   formatPx,
 } from "../lib/format";
 import { ImageCard } from "./ImageCard";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
+import { Spinner } from "./ui/spinner";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "./ui/table";
 import { IconDownload } from "./icons";
 
 interface Props {
@@ -21,18 +39,17 @@ interface Props {
   onNewAnalysis: () => void;
 }
 
-function primaryMetric(item: SegmentationItem): string {
+function lengthMetric(item: SegmentationItem): string {
   const measurement = item.measurement;
   if (!measurement) return "—";
-  const calibrated = measurement.calibration_status === "calibrated";
-  if (measurement.emphasis?.length_meaningful) {
-    return calibrated
-      ? formatMeters(measurement.physical_main_path_m ?? measurement.physical_length_m)
-      : formatPx(measurement.main_path_length_px ?? measurement.skeleton_length_px);
-  }
-  return calibrated
-    ? formatArea(measurement.physical_area_m2)
-    : `${formatNumber(measurement.mask_area_px, 0)} px²`;
+  const lengthMeaningful =
+    measurement.emphasis?.length_meaningful ??
+    (item.class_name === "longitudinal_crack" ||
+      item.class_name === "transverse_crack");
+  if (!lengthMeaningful) return "—";
+  return measurement.calibration_status === "calibrated"
+    ? formatMeters(measurement.physical_main_path_m ?? measurement.physical_length_m)
+    : formatPx(measurement.main_path_length_px ?? measurement.skeleton_length_px);
 }
 
 function widthMetric(item: SegmentationItem): string {
@@ -43,7 +60,7 @@ function widthMetric(item: SegmentationItem): string {
       ? formatMillimetres(measurement.physical_mean_width_mm)
       : formatPx(measurement.mean_width_px);
   }
-  return formatNumber(measurement.equivalent_diameter_px, 1) + " px eq.";
+  return formatPx(measurement.equivalent_diameter_px);
 }
 
 function areaMetric(item: SegmentationItem): string {
@@ -52,6 +69,19 @@ function areaMetric(item: SegmentationItem): string {
   return measurement.calibration_status === "calibrated"
     ? formatArea(measurement.physical_area_m2)
     : `${formatNumber(measurement.mask_area_px, 0)} px²`;
+}
+
+function typicalWidthMetric(rows: SegmentationItem[], calibrated: boolean): string {
+  const values = rows
+    .map((item) =>
+      calibrated
+        ? item.measurement?.physical_mean_width_mm
+        : item.measurement?.mean_width_px,
+    )
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  if (values.length === 0) return "—";
+  const average = values.reduce((total, value) => total + value, 0) / values.length;
+  return calibrated ? formatMillimetres(average) : formatPx(average);
 }
 
 export function ResultsStep({ analysis, onAnalysis, onError, onNewAnalysis }: Props) {
@@ -86,315 +116,207 @@ export function ResultsStep({ analysis, onAnalysis, onError, onNewAnalysis }: Pr
 
   if (busy && !results) {
     return (
-      <div className="card">
-        <div className="card-body loading-block">
-          <span className="spinner" />
+      <Card>
+        <CardContent className="flex items-center gap-3 p-6">
+          <Spinner className="h-5 w-5 text-primary" />
           <div>
-            <strong>Building results…</strong>
-            <div className="muted">Finalising measurements, summaries and reports.</div>
+            <strong className="text-sm">Building results…</strong>
+            <div className="text-xs text-muted-foreground">
+              Finalising measurements and summaries.
+            </div>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
     );
   }
 
   if (!results) {
     return (
-      <div className="card">
-        <div className="card-body stack">
-          <div className="alert alert-error">
-            {localError ?? "Results could not be generated for this analysis."}
-          </div>
-          <button type="button" className="btn btn-secondary" onClick={onNewAnalysis}>
+      <Card>
+        <CardContent className="space-y-4 p-5">
+          <Alert variant="destructive">
+            <AlertDescription>
+              {localError ?? "Results could not be generated for this analysis."}
+            </AlertDescription>
+          </Alert>
+          <Button type="button" variant="secondary" onClick={onNewAnalysis}>
             Start a new analysis
-          </button>
-        </div>
-      </div>
+          </Button>
+        </CardContent>
+      </Card>
     );
   }
 
   const summary = results.summary;
   const calibrated = summary.calibration_status === "calibrated";
+  const totals = summary.measurement_summary ?? {};
+  const totalLength = totals.total_main_path_m ?? totals.total_length_m ?? null;
+  const totalArea = calibrated ? totals.total_area_m2 : totals.total_area_px;
+  const visuals = results.visualizations;
+  const segmented = results.rows.filter((item) => item.combined_url);
 
   return (
-    <div className="stack">
-      <div className="card">
-        <div className="card-head">
-          <div>
-            <h2>Analysis results</h2>
-            <div className="sub">
-              {summary.original_filename} · {summary.homography_method} homography ·{" "}
-              {summary.model}
-            </div>
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <div className="space-y-1">
+            <CardTitle>Analysis results</CardTitle>
+            <CardDescription>{summary.original_filename}</CardDescription>
           </div>
-          <div className="row">
-            <a
-              className="btn btn-secondary btn-sm"
-              href={reportUrl(analysis.analysis_id, "csv")}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <IconDownload /> CSV
-            </a>
-            <a
-              className="btn btn-secondary btn-sm"
-              href={reportUrl(analysis.analysis_id, "json")}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <IconDownload /> JSON
-            </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="secondary" size="sm">
+              <a
+                href={reportUrl(analysis.analysis_id, "csv")}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <IconDownload /> CSV
+              </a>
+            </Button>
+            <Button asChild variant="secondary" size="sm">
+              <a
+                href={reportUrl(analysis.analysis_id, "json")}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <IconDownload /> JSON
+              </a>
+            </Button>
           </div>
-        </div>
-        <div className="card-body stack">
-          <div className="summary-grid">
-            <div className="summary-card">
-              <span>YOLO detections</span>
-              <strong>{summary.detection_count}</strong>
-              <span className="tiny muted">
-                {summary.segmentation_successes} segmented · {summary.segmentation_failures}{" "}
-                failed
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border bg-muted/20 p-3">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                Total length
               </span>
-            </div>
-            <div className="summary-card">
-              <span>Calibration</span>
-              <strong>
-                {summary.calibration_status === "calibrated"
-                  ? "Metric"
-                  : summary.calibration_status === "partial"
-                    ? "Partial"
-                    : "Pixels only"}
-              </strong>
-              <span className="tiny muted">
+              <strong className="mt-1 block text-lg tracking-tight">
                 {calibrated
-                  ? `${formatNumber(summary.scale_x_m_per_px, 4)} / ${formatNumber(
-                      summary.scale_y_m_per_px,
-                      4,
-                    )} m/px`
-                  : "No physical dimensions supplied"}
-              </span>
-            </div>
-            <div className="summary-card">
-              <span>Bird's-eye view</span>
-              <strong>
-                {summary.bev_width ?? "—"} × {summary.bev_height ?? "—"}
+                  ? formatMeters(totalLength)
+                  : `${formatNumber(totals.total_length_px, 1)} px`}
               </strong>
-              <span className="tiny muted">
-                {summary.automatic_confidence != null
-                  ? `Auto confidence ${summary.automatic_confidence.toFixed(2)}`
-                  : "Manual four-point selection"}
-              </span>
             </div>
-            <div className="summary-card">
-              <span>Processing time</span>
-              <strong>{formatNumber(summary.total_processing_s, 1)} s</strong>
-              <span className="tiny muted">End-to-end analysis</span>
+            <div className="rounded-lg border bg-muted/20 p-3">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                Total area
+              </span>
+              <strong className="mt-1 block text-lg tracking-tight">
+                {calibrated
+                  ? formatArea(totalArea)
+                  : `${formatNumber(totalArea, 0)} px²`}
+              </strong>
+            </div>
+            <div className="rounded-lg border bg-muted/20 p-3">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                Typical width
+              </span>
+              <strong className="mt-1 block text-lg tracking-tight">
+                {typicalWidthMetric(results.rows, calibrated)}
+              </strong>
             </div>
           </div>
+        </CardContent>
+      </Card>
 
-          <div className="section-title">Visual pipeline</div>
-          <div className="visual-grid">
-            <ImageCard title="Original photo" src={results.visualizations.original_url} />
+      <Card>
+        <CardHeader>
+          <CardTitle>Processing images</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-2">
+            <ImageCard
+              title="Original photo"
+              src={visuals.original_url}
+              emptyText="Original photo not available"
+            />
             <ImageCard
               title="Homography preview"
-              src={results.visualizations.homography_preview_url}
+              src={visuals.homography_preview_url}
+              emptyText="Homography preview not available"
             />
-            <ImageCard title="Bird's-eye view" src={results.visualizations.bev_url} />
-            <ImageCard title="YOLO detections" src={results.visualizations.yolo_url} />
-          </div>
-          {results.visualizations.sam_overview_url && (
             <ImageCard
-              title="MobileSAM segmentation overview"
-              src={results.visualizations.sam_overview_url}
-              subtitle="Green masks, red skeletons, magenta detection boxes"
+              title="Bird's-eye view"
+              src={visuals.bev_url}
+              emptyText="Bird's-eye view not available"
             />
-          )}
-        </div>
-      </div>
-
-      <div className="card">
-        <div className="card-head">
-          <div>
-            <h2>Measurements</h2>
-            <div className="sub">
-              {results.rows.length} detection{results.rows.length === 1 ? "" : "s"} ·{" "}
-              {summary.measurement_summary?.needs_review ?? 0} need review
-            </div>
+            <ImageCard
+              title="YOLO detections"
+              src={visuals.yolo_url}
+              emptyText="Detection image not available"
+            />
           </div>
-        </div>
-        <div className="card-body stack">
+          <ImageCard
+            title="Segmentation overview"
+            src={visuals.sam_overview_url}
+            emptyText="Segmentation overview not available"
+          />
+          {segmented.length > 0 && (
+            <>
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Segmentation by detection
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {segmented.map((item) => (
+                  <ImageCard
+                    key={item.detection_id}
+                    title={`#${item.detection_id} ${classLabel(item.class_id, item.class_name)}`}
+                    src={item.combined_url}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="space-y-1">
+            <CardTitle>Measurements</CardTitle>
+            <CardDescription>
+              {results.rows.length} detection{results.rows.length === 1 ? "" : "s"}
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
           {results.rows.length === 0 ? (
-            <div className="alert alert-warning">No measurements are available.</div>
+            <div className="text-xs text-muted-foreground">No measurements are available.</div>
           ) : (
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Class</th>
-                    <th>Status</th>
-                    <th>Primary</th>
-                    <th>Width / diameter</th>
-                    <th>Area</th>
-                    <th>Perimeter</th>
-                    <th>Artifacts</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.rows.map((item) => (
-                    <tr key={item.detection_id}>
-                      <td>#{item.detection_id}</td>
-                      <td>
-                        <span className={`badge ${classBadge(item.class_id)}`}>
-                          {classLabel(item.class_id, item.class_name)}
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          className={`badge ${
-                            item.status === "success" ? "badge-success" : "badge-error"
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-                      <td>{primaryMetric(item)}</td>
-                      <td>{widthMetric(item)}</td>
-                      <td>{areaMetric(item)}</td>
-                      <td>
-                        {item.measurement
-                          ? formatPx(item.measurement.contour_perimeter_px)
-                          : "—"}
-                      </td>
-                      <td>
-                        <div className="row" style={{ gap: 8 }}>
-                          {item.combined_url && (
-                            <a href={fileUrl(item.combined_url)} target="_blank" rel="noreferrer">
-                              combined
-                            </a>
-                          )}
-                          {item.mask_url && (
-                            <a href={fileUrl(item.mask_url)} target="_blank" rel="noreferrer">
-                              original mask
-                            </a>
-                          )}
-                          {item.processed_mask_url && (
-                            <a href={fileUrl(item.processed_mask_url)} target="_blank" rel="noreferrer">
-                              processed mask
-                            </a>
-                          )}
-                          {item.skeleton_url && (
-                            <a href={fileUrl(item.skeleton_url)} target="_blank" rel="noreferrer">
-                              skeleton
-                            </a>
-                          )}
-                          {item.pruned_skeleton_url && (
-                            <a href={fileUrl(item.pruned_skeleton_url)} target="_blank" rel="noreferrer">
-                              pruned
-                            </a>
-                          )}
-                          {item.main_path_url && (
-                            <a href={fileUrl(item.main_path_url)} target="_blank" rel="noreferrer">
-                              main path
-                            </a>
-                          )}
-                          {item.diagnostic_overlay_url && (
-                            <a href={fileUrl(item.diagnostic_overlay_url)} target="_blank" rel="noreferrer">
-                              diagnostics
-                            </a>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>#</TableHead>
+                  <TableHead>Class</TableHead>
+                  <TableHead>Length</TableHead>
+                  <TableHead>Width</TableHead>
+                  <TableHead>Area</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {results.rows.map((item) => (
+                  <TableRow key={item.detection_id}>
+                    <TableCell>#{item.detection_id}</TableCell>
+                    <TableCell>
+                      <Badge variant={classBadge(item.class_id)}>
+                        {classLabel(item.class_id, item.class_name)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{lengthMetric(item)}</TableCell>
+                    <TableCell>{widthMetric(item)}</TableCell>
+                    <TableCell>{areaMetric(item)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
 
-          <div className="row end">
-            <button type="button" className="btn btn-secondary" onClick={onNewAnalysis}>
+          <div className="flex justify-end">
+            <Button type="button" variant="secondary" onClick={onNewAnalysis}>
               Start a new analysis
-            </button>
+            </Button>
           </div>
-        </div>
-      </div>
-
-      {results.rows.some((item) => item.combined_url) && (
-        <div className="card">
-          <div className="card-head">
-            <div>
-              <h2>Per-detection detail</h2>
-              <div className="sub">Masks, skeletons and class-specific measurements</div>
-            </div>
-          </div>
-          <div className="card-body">
-            <div className="seg-grid">
-              {results.rows.map((item) => (
-                <div key={item.detection_id} className="seg-item">
-                  <div className="row between">
-                    <span className={`badge ${classBadge(item.class_id)}`}>
-                      #{item.detection_id} {classLabel(item.class_id, item.class_name)}
-                    </span>
-                    <span className="tiny muted">
-                      conf {formatNumber(item.confidence, 2)} ·{" "}
-                      {formatPercent(item.measurement?.coverage_ratio_in_yolo_box ?? null)}
-                    </span>
-                  </div>
-                  {item.combined_url ? (
-                    <div className="image-frame compact">
-                      <img
-                        src={fileUrl(item.combined_url)}
-                        alt={`Detection ${item.detection_id}`}
-                      />
-                    </div>
-                  ) : (
-                    <div className="image-empty">{item.reason ?? "No segmentation"}</div>
-                  )}
-                  {item.measurement ? (
-                    <dl className="kv">
-                      <dt>Primary</dt>
-                      <dd>{primaryMetric(item)}</dd>
-                      <dt>Width / diameter</dt>
-                      <dd>{widthMetric(item)}</dd>
-                      <dt>Area</dt>
-                      <dd>{areaMetric(item)}</dd>
-                      <dt>Perimeter</dt>
-                      <dd>{formatPx(item.measurement.contour_perimeter_px)}</dd>
-                       <dt>Components</dt>
-                       <dd>{item.measurement.connected_components ?? "—"}</dd>
-                       <dt>Branches / junctions</dt>
-                       <dd>
-                         {item.measurement.branch_count ?? "—"} /{" "}
-                         {item.measurement.junction_pixels ?? "—"}
-                       </dd>
-                       <dt>Main / network length</dt>
-                       <dd>
-                         {formatPx(
-                           item.measurement.main_path_length_px ??
-                             item.measurement.skeleton_length_px,
-                         )}{" "}
-                         / {formatPx(item.measurement.network_length_px)}
-                       </dd>
-                       {item.measurement.validation?.warnings && (
-                         <>
-                           <dt>Review</dt>
-                           <dd>
-                             {item.measurement.validation.warnings.join(" ")}
-                           </dd>
-                         </>
-                       )}
-                     </dl>
-
-                  ) : (
-                    <div className="tiny muted">{item.reason ?? "Measurement unavailable"}</div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

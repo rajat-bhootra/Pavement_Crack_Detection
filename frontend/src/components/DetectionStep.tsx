@@ -8,6 +8,35 @@ import {
   formatNumber,
 } from "../lib/format";
 import { ImageCard } from "./ImageCard";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
+import { Checkbox } from "./ui/checkbox";
+import { Label } from "./ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
+import { Slider } from "./ui/slider";
+import { Spinner } from "./ui/spinner";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "./ui/table";
 import { IconArrowRight, IconCpu, IconPlay } from "./icons";
 
 interface Props {
@@ -101,120 +130,137 @@ export function DetectionStep({
   const hasDetections = (detection?.count ?? 0) > 0;
 
   return (
-    <div className="stack">
-      <div className="card">
-        <div className="card-head">
-          <div>
-            <h2>Detect damage with YOLOv8</h2>
-          </div>
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Detect damage with YOLOv8</CardTitle>
           {detection && (
-            <span className={`badge ${hasDetections ? "badge-success" : "badge-warning"}`}>
+            <Badge variant={hasDetections ? "success" : "warning"}>
               {detection.count} detection{detection.count === 1 ? "" : "s"}
-            </span>
+            </Badge>
           )}
-        </div>
-        <div className="card-body stack">
-          <div className="form-grid cols-2">
-            <div className="field">
-              <label htmlFor="model">Model</label>
-              <select
-                id="model"
-                className="select"
-                value={model}
-                onChange={(event) => setModel(event.target.value)}
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="model">Model</Label>
+              <Select
+                value={model || undefined}
+                onValueChange={setModel}
+                disabled={availableModels.length === 0}
               >
-                {availableModels.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                    {item.val_map50_95 != null
-                      ? ` · mAP50-95 ${item.val_map50_95.toFixed(3)}`
-                      : ""}
-                    {item.is_default ? " (default)" : ""}
-                  </option>
-                ))}
-                {availableModels.length === 0 && <option value="">No models found</option>}
-              </select>
-              <span className="hint">
+                <SelectTrigger id="model">
+                  <SelectValue placeholder="No models found" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableModels.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.name}
+                      {item.val_map50_95 != null
+                        ? ` · mAP50-95 ${item.val_map50_95.toFixed(3)}`
+                        : ""}
+                      {item.is_default ? " (default)" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
                 {availableModels.length} model{availableModels.length === 1 ? "" : "s"} with a
                 usable checkpoint
-              </span>
+              </p>
             </div>
 
-            <div className="field">
-              <label htmlFor="device">Device</label>
-              <select
-                id="device"
-                className="select"
-                value={device}
-                onChange={(event) => setDevice(event.target.value)}
-              >
-                <option value="auto">Automatic (CUDA when available)</option>
-                <option value="cuda:0" disabled={!health?.device.cuda_available}>
-                  CUDA GPU
-                </option>
-                <option value="cpu">CPU</option>
-              </select>
-              <span className="hint">{health?.device.device_description ?? "Device status unavailable"}</span>
+            <div className="space-y-1.5">
+              <Label htmlFor="device">Device</Label>
+              <Select value={device} onValueChange={setDevice}>
+                <SelectTrigger id="device">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Automatic (CUDA when available)</SelectItem>
+                  <SelectItem value="cuda:0" disabled={!health?.device.cuda_available}>
+                    CUDA GPU
+                  </SelectItem>
+                  <SelectItem value="cpu">CPU</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                {health?.device.device_description ?? "Device status unavailable"}
+              </p>
             </div>
 
-            <div className="field">
-              <label htmlFor="confidence">
-                Confidence threshold · {confidence.toFixed(2)}
-              </label>
-              <input
-                id="confidence"
-                type="range"
-                min="0.05"
-                max="0.95"
-                step="0.05"
-                value={confidence}
-                onChange={(event) => setConfidence(Number(event.target.value))}
-              />
-              <span className="hint">Lower values find more damage but add false positives.</span>
-            </div>
-
-            <div className="field">
-              <label htmlFor="iou">NMS IoU threshold · {iou.toFixed(2)}</label>
-              <input
-                id="iou"
-                type="range"
-                min="0.1"
-                max="0.95"
-                step="0.05"
-                value={iou}
-                onChange={(event) => setIou(Number(event.target.value))}
-              />
-              <span className="hint">Controls overlap suppression between boxes.</span>
-            </div>
-
-            <div className="field">
-              <label htmlFor="imgsz">Inference size (px)</label>
-              <select
-                id="imgsz"
-                className="select"
-                value={imgsz}
-                onChange={(event) => setImgsz(Number(event.target.value))}
-              >
-                <option value={640}>640</option>
-                <option value={960}>960</option>
-                <option value={1280}>1280</option>
-              </select>
-                <span className="hint">
-                  YOLO input size; the overlay stays at the BEV resolution. Larger
-                  sizes cost more VRAM.
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label>Confidence threshold</Label>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {confidence.toFixed(2)}
                 </span>
-
+              </div>
+              <Slider
+                min={0.05}
+                max={0.95}
+                step={0.05}
+                value={[confidence]}
+                onValueChange={([value]) => setConfidence(value)}
+                aria-label="Confidence threshold"
+              />
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Lower values find more damage but add false positives.
+              </p>
             </div>
 
-            <div className="field">
-              <label>Damage classes</label>
-              <div className="checkbox-grid">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label>NMS IoU threshold</Label>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {iou.toFixed(2)}
+                </span>
+              </div>
+              <Slider
+                min={0.1}
+                max={0.95}
+                step={0.05}
+                value={[iou]}
+                onValueChange={([value]) => setIou(value)}
+                aria-label="NMS IoU threshold"
+              />
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Controls overlap suppression between boxes.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="imgsz">Inference size (px)</Label>
+              <Select
+                value={String(imgsz)}
+                onValueChange={(value) => setImgsz(Number(value))}
+              >
+                <SelectTrigger id="imgsz">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="640">640</SelectItem>
+                  <SelectItem value="960">960</SelectItem>
+                  <SelectItem value="1280">1280</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                YOLO input size; the overlay stays at the BEV resolution. Larger
+                sizes cost more VRAM.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Damage classes</Label>
+              <div className="grid grid-cols-2 gap-2">
                 {CLASS_OPTIONS.map((option) => (
-                  <label key={option.id} className="checkbox">
-                    <input
-                      type="checkbox"
+                  <label
+                    key={option.id}
+                    className="flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs transition-colors hover:bg-muted/40"
+                  >
+                    <Checkbox
                       checked={selectedClasses.includes(option.id)}
-                      onChange={() => toggleClass(option.id)}
+                      onCheckedChange={() => toggleClass(option.id)}
                     />
                     <span>{option.name}</span>
                   </label>
@@ -223,58 +269,64 @@ export function DetectionStep({
             </div>
           </div>
 
-          {localError && <div className="alert alert-error">{localError}</div>}
+          {localError && (
+            <Alert variant="destructive">
+              <AlertDescription>{localError}</AlertDescription>
+            </Alert>
+          )}
 
-          <div className="row between">
-            <div className="tiny muted">
-              <IconCpu width={13} height={13} /> {health?.device.selected_device ?? "auto"} ·{" "}
-              {health?.device.torch_version ?? "torch"} · CUDA{" "}
-              {health?.device.cuda_available ? "available" : "unavailable"}
+          <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+              <IconCpu width={13} height={13} />
+              <span>{health?.device.selected_device ?? "auto"}</span>
+              <span>·</span>
+              <span>{health?.device.torch_version ?? "torch"}</span>
+              <span>·</span>
+              <span>CUDA {health?.device.cuda_available ? "available" : "unavailable"}</span>
             </div>
-            <button type="button" className="btn btn-primary" onClick={run} disabled={busy}>
-              {busy ? <span className="spinner light" /> : <IconPlay />}
+            <Button type="button" onClick={run} disabled={busy}>
+              {busy ? <Spinner /> : <IconPlay />}
               {busy ? "Running inference…" : detection ? "Re-run detection" : "Run detection"}
-            </button>
+            </Button>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {detection && (
-        <div className="card">
-          <div className="card-head">
-            <div>
-              <h2>Detection results</h2>
-              <div className="sub">
+        <Card>
+          <CardHeader>
+            <div className="space-y-1">
+              <CardTitle>Detection results</CardTitle>
+              <CardDescription>
                 {detection.model_display_name} · {detection.count} detection
                 {detection.count === 1 ? "" : "s"} · {formatNumber(detection.inference_time_s, 2)} s
-              </div>
+              </CardDescription>
             </div>
-            <span className="badge badge-neutral">
+            <Badge variant="outline" className="w-fit">
               imgsz {detection.imgsz} · IoU {detection.iou.toFixed(2)} · conf{" "}
               {detection.confidence.toFixed(2)}
-            </span>
-          </div>
-          <div className="card-body stack">
+            </Badge>
+          </CardHeader>
+          <CardContent className="space-y-5">
             {!hasDetections && (
-              <div className="alert alert-warning">
-                <div>
-                  <strong>No damage detected.</strong>{" "}
+              <Alert variant="warning">
+                <AlertTitle>No damage detected.</AlertTitle>
+                <AlertDescription>
                   {detection.message ??
                     "Try a lower confidence threshold, a different model, or a larger inference size."}
-                </div>
-              </div>
+                </AlertDescription>
+              </Alert>
             )}
 
-            <div className="split">
-              <ImageCard
-                title="YOLO detections"
-                src={detection.annotated_url}
-              />
-              <div className="stack">
-                <div>
-                  <div className="section-title">Class breakdown</div>
+            <div className="grid gap-5 md:grid-cols-2">
+              <ImageCard title="YOLO detections" src={detection.annotated_url} />
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Class breakdown
+                  </div>
                   {hasDetections ? (
-                    <div className="stack" style={{ gap: 6 }}>
+                    <div className="space-y-1.5">
                       {Object.entries(
                         detection.detections.reduce<Record<string, number>>((acc, item) => {
                           const key = classLabel(item.class_id, item.class_name);
@@ -282,65 +334,62 @@ export function DetectionStep({
                           return acc;
                         }, {}),
                       ).map(([label, count]) => (
-                        <div key={label} className="row between">
+                        <div key={label} className="flex items-center justify-between gap-3 text-sm">
                           <span>{label}</span>
-                          <span className="badge badge-neutral">{count}</span>
+                          <Badge variant="secondary">{count}</Badge>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="muted">No classes detected.</div>
+                    <div className="text-xs text-muted-foreground">No classes detected.</div>
                   )}
                 </div>
-                <button
+                <Button
                   type="button"
-                  className="btn btn-primary"
                   onClick={onNext}
                   disabled={!hasDetections}
                 >
                   <IconArrowRight /> Continue to segmentation
-                </button>
+                </Button>
               </div>
             </div>
 
             {hasDetections && (
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>Class</th>
-                      <th>Confidence</th>
-                      <th>Box (x1, y1, x2, y2)</th>
-                      <th>Size</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {detection.detections.map((item) => (
-                      <tr key={item.detection_id}>
-                        <td>#{item.detection_id}</td>
-                        <td>
-                          <span className={`badge ${classBadge(item.class_id)}`}>
-                            {classLabel(item.class_id, item.class_name)}
-                          </span>
-                        </td>
-                        <td>{formatNumber(item.confidence, 3)}</td>
-                        <td className="mono tiny">
-                          {item.x1.toFixed(0)}, {item.y1.toFixed(0)}, {item.x2.toFixed(0)},{" "}
-                          {item.y2.toFixed(0)}
-                        </td>
-                        <td className="tiny">
-                          {item.yolo_bbox_width_px.toFixed(0)} ×{" "}
-                          {item.yolo_bbox_height_px.toFixed(0)} px
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>#</TableHead>
+                    <TableHead>Class</TableHead>
+                    <TableHead>Confidence</TableHead>
+                    <TableHead>Box (x1, y1, x2, y2)</TableHead>
+                    <TableHead>Size</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {detection.detections.map((item) => (
+                    <TableRow key={item.detection_id}>
+                      <TableCell>#{item.detection_id}</TableCell>
+                      <TableCell>
+                        <Badge variant={classBadge(item.class_id)}>
+                          {classLabel(item.class_id, item.class_name)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{formatNumber(item.confidence, 3)}</TableCell>
+                      <TableCell className="font-mono text-[11px]">
+                        {item.x1.toFixed(0)}, {item.y1.toFixed(0)}, {item.x2.toFixed(0)},{" "}
+                        {item.y2.toFixed(0)}
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {item.yolo_bbox_width_px.toFixed(0)} ×{" "}
+                        {item.yolo_bbox_height_px.toFixed(0)} px
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             )}
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

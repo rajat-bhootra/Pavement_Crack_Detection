@@ -1,8 +1,22 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { Analysis, AutomaticResult, Point } from "../types";
 import { api, ApiError, fileUrl } from "../services/api";
+import { cn } from "../lib/utils";
 import { ImageCard } from "./ImageCard";
 import { ManualPointSelector } from "./ManualPointSelector";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+import { Spinner } from "./ui/spinner";
 import { IconArrowRight, IconPlay, IconTarget } from "./icons";
 
 interface Props {
@@ -15,6 +29,23 @@ interface Props {
 type Method = "manual" | "automatic";
 
 const CORNER_LABELS = ["P1 (top-left)", "P2 (top-right)", "P3 (bottom-right)", "P4 (bottom-left)"];
+
+interface FieldProps {
+  label: string;
+  htmlFor?: string;
+  hint?: string;
+  children: ReactNode;
+}
+
+function Field({ label, htmlFor, hint, children }: FieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {children}
+      {hint && <p className="text-[11px] leading-relaxed text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
 
 function toNumber(value: string): number | null {
   if (value.trim() === "") return null;
@@ -147,51 +178,63 @@ export function HomographyStep({ analysis, onAnalysis, onNext, onError }: Props)
   };
 
   return (
-    <div className="stack">
-      <div className="card">
-        <div className="card-head">
-          <div>
-            <h2>Choose a homography method</h2>
-          </div>
-        </div>
-        <div className="card-body stack">
-          <div className="method-grid">
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Choose a homography method</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid gap-3 md:grid-cols-2">
             <button
               type="button"
-              className={`method-card ${method === "manual" ? "selected" : ""}`}
+              className={cn(
+                "rounded-lg border p-4 text-left transition-colors",
+                method === "manual"
+                  ? "border-primary bg-primary/5 ring-2 ring-primary/15"
+                  : "hover:border-primary/40 hover:bg-muted/30",
+              )}
               onClick={() => setMethod("manual")}
             >
-              <h3>
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
                 <IconTarget width={15} height={15} /> Manual four-point selection
               </h3>
-              <p>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 Click the four road corners in order. Supports zoom, pan and
                 repositioning. Works on any resolution.
               </p>
             </button>
             <button
               type="button"
-              className={`method-card ${method === "automatic" ? "selected" : ""}`}
+              className={cn(
+                "rounded-lg border p-4 text-left transition-colors",
+                method === "automatic"
+                  ? "border-primary bg-primary/5 ring-2 ring-primary/15"
+                  : "hover:border-primary/40 hover:bg-muted/30",
+              )}
               onClick={() => setMethod("automatic")}
             >
-              <h3>
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
                 <IconPlay width={15} height={15} /> Automatic lane detection
               </h3>
-              <p>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 Finds the lane boundaries from white paint, snaps to the inner
                 edges, and warps only the driving lane.
               </p>
             </button>
           </div>
 
-          <div>
-            <div className="section-title">Physical calibration (optional)</div>
-            <div className="form-grid cols-3">
-              <div className="field">
-                <label htmlFor="phys-width">Real-world width (m)</label>
-                <input
+          <div className="space-y-3">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Physical calibration (optional)
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <Field
+                label="Real-world width (m)"
+                htmlFor="phys-width"
+                hint="Across the selected road region"
+              >
+                <Input
                   id="phys-width"
-                  className="input"
                   type="number"
                   min="0"
                   step="0.01"
@@ -199,13 +242,14 @@ export function HomographyStep({ analysis, onAnalysis, onNext, onError }: Props)
                   value={width}
                   onChange={(event) => setWidth(event.target.value)}
                 />
-                <span className="hint">Across the selected road region</span>
-              </div>
-              <div className="field">
-                <label htmlFor="phys-length">Real-world length (m)</label>
-                <input
+              </Field>
+              <Field
+                label="Real-world length (m)"
+                htmlFor="phys-length"
+                hint="Along the selected road region"
+              >
+                <Input
                   id="phys-length"
-                  className="input"
                   type="number"
                   min="0"
                   step="0.01"
@@ -213,13 +257,10 @@ export function HomographyStep({ analysis, onAnalysis, onNext, onError }: Props)
                   value={length}
                   onChange={(event) => setLength(event.target.value)}
                 />
-                <span className="hint">Along the selected road region</span>
-              </div>
-              <div className="field">
-                <label>Output resolution (px)</label>
-                <div className="row" style={{ gap: 8 }}>
-                  <input
-                    className="input"
+              </Field>
+              <Field label="Output resolution (px)">
+                <div className="flex items-center gap-2">
+                  <Input
                     type="number"
                     min="64"
                     max="3000"
@@ -227,9 +268,8 @@ export function HomographyStep({ analysis, onAnalysis, onNext, onError }: Props)
                     onChange={(event) => setOutputWidth(event.target.value)}
                     aria-label="Output width"
                   />
-                  <span className="muted">×</span>
-                  <input
-                    className="input"
+                  <span className="text-xs text-muted-foreground">×</span>
+                  <Input
                     type="number"
                     min="64"
                     max="3000"
@@ -238,189 +278,204 @@ export function HomographyStep({ analysis, onAnalysis, onNext, onError }: Props)
                     aria-label="Output height"
                   />
                 </div>
-              </div>
+              </Field>
             </div>
           </div>
 
-          {localError && <div className="alert alert-error">{localError}</div>}
-        </div>
-      </div>
+          {localError && (
+            <Alert variant="destructive">
+              <AlertDescription>{localError}</AlertDescription>
+            </Alert>
+          )}
+        </CardContent>
+      </Card>
 
       {method === "manual" && (
-        <div className="card">
-          <div className="card-head">
-            <div>
-              <h2>Select four road corners</h2>
-              <div className="sub">
+        <Card>
+          <CardHeader>
+            <div className="space-y-1">
+              <CardTitle>Select four road corners</CardTitle>
+              <CardDescription>
                 Click P1 (top-left), P2 (top-right), P3 (bottom-right), P4
                 (bottom-left). Drag points to fine-tune.
-              </div>
+              </CardDescription>
             </div>
-            <span className="badge badge-neutral">
+            <Badge variant="outline">
               {analysis.image_width} × {analysis.image_height} px
-            </span>
-          </div>
-          <div className="card-body stack">
+            </Badge>
+          </CardHeader>
+          <CardContent className="space-y-4">
             <ManualPointSelector
               imageUrl={fileUrl(analysis.original_url)}
               points={points}
               onChange={setPoints}
               onReset={() => setPoints([])}
             />
-            <div className="row end">
-              <button
+            <div className="flex justify-end">
+              <Button
                 type="button"
-                className="btn btn-primary"
                 onClick={generateManual}
                 disabled={busy || points.length !== 4}
               >
-                {busy ? <span className="spinner light" /> : <IconArrowRight />}
+                {busy ? <Spinner /> : <IconArrowRight />}
                 {busy ? "Generating BEV…" : "Generate bird's-eye view"}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       )}
 
       {method === "automatic" && (
-        <div className="card">
-          <div className="card-head">
-            <div>
-              <h2>Automatic lane detection</h2>
-              <div className="sub">
+        <Card>
+          <CardHeader>
+            <div className="space-y-1">
+              <CardTitle>Automatic lane detection</CardTitle>
+              <CardDescription>
                 The result is reviewed before it is used. Low confidence never
                 silently produces a BEV.
-              </div>
+              </CardDescription>
             </div>
-            <button
+            <Button
               type="button"
-              className="btn btn-primary"
               onClick={() => runAutomatic(false)}
               disabled={autoBusy}
+              className="w-full sm:w-auto"
             >
-              {autoBusy ? <span className="spinner light" /> : <IconPlay />}
+              {autoBusy ? <Spinner /> : <IconPlay />}
               {autoBusy ? "Detecting…" : "Detect automatically"}
-            </button>
-          </div>
-          <div className="card-body stack">
-            <div className="section-title">Detection tuning</div>
-            <div className="form-grid cols-3">
-              <div className="field">
-                <label htmlFor="roi-top">Horizon / ROI top</label>
-                <input
-                  id="roi-top"
-                  className="input"
-                  type="number"
-                  min="0.05"
-                  max="0.60"
-                  step="0.01"
-                  value={roiTop}
-                  onChange={(event) => setRoiTop(event.target.value)}
-                />
-                <span className="hint">Fraction of image height ignored above the road.</span>
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="space-y-3">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Detection tuning
               </div>
-              <div className="field">
-                <label htmlFor="contrast">Paint contrast</label>
-                <input
-                  id="contrast"
-                  className="input"
-                  type="number"
-                  min="5"
-                  max="150"
-                  step="1"
-                  value={contrast}
-                  onChange={(event) => setContrast(event.target.value)}
-                />
-                <span className="hint">Raise if grass or shadows are mistaken for paint.</span>
-              </div>
-              <div className="field">
-                <label htmlFor="v-min">Minimum brightness</label>
-                <input
-                  id="v-min"
-                  className="input"
-                  type="number"
-                  min="0"
-                  max="255"
-                  step="1"
-                  value={vMin}
-                  onChange={(event) => setVMin(event.target.value)}
-                />
-                <span className="hint">Lower for dusk or shaded roads.</span>
-              </div>
-              <div className="field">
-                <label htmlFor="s-max">Maximum saturation</label>
-                <input
-                  id="s-max"
-                  className="input"
-                  type="number"
-                  min="0"
-                  max="255"
-                  step="1"
-                  value={sMax}
-                  onChange={(event) => setSMax(event.target.value)}
-                />
-                <span className="hint">Keeps green grass out of the paint mask.</span>
-              </div>
-              <div className="field">
-                <label htmlFor="dash-index">Top-edge dash index</label>
-                <input
-                  id="dash-index"
-                  className="input"
-                  type="number"
-                  min="1"
-                  max="20"
-                  step="1"
-                  value={dashIndex}
-                  onChange={(event) => setDashIndex(event.target.value)}
-                />
-                <span className="hint">The top edge is placed at the end of this dash.</span>
-              </div>
-              <div className="field">
-                <label htmlFor="inset">Edge inset</label>
-                <input
-                  id="inset"
-                  className="input"
-                  type="number"
-                  min="0"
-                  max="0.25"
-                  step="0.01"
-                  value={inset}
-                  onChange={(event) => setInset(event.target.value)}
-                />
-                <span className="hint">0 keeps the sides exactly on the inner paint edge.</span>
-              </div>
-              <div className="field">
-                <label htmlFor="max-asym">Max side asymmetry</label>
-                <input
-                  id="max-asym"
-                  className="input"
-                  type="number"
-                  min="1"
-                  max="5"
-                  step="0.1"
-                  value={maxAsym}
-                  onChange={(event) => setMaxAsym(event.target.value)}
-                />
-                <span className="hint">Drops a neighbouring lane's line when much wider.</span>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <Field
+                  label="Horizon / ROI top"
+                  htmlFor="roi-top"
+                  hint="Fraction of image height ignored above the road."
+                >
+                  <Input
+                    id="roi-top"
+                    type="number"
+                    min="0.05"
+                    max="0.60"
+                    step="0.01"
+                    value={roiTop}
+                    onChange={(event) => setRoiTop(event.target.value)}
+                  />
+                </Field>
+                <Field
+                  label="Paint contrast"
+                  htmlFor="contrast"
+                  hint="Raise if grass or shadows are mistaken for paint."
+                >
+                  <Input
+                    id="contrast"
+                    type="number"
+                    min="5"
+                    max="150"
+                    step="1"
+                    value={contrast}
+                    onChange={(event) => setContrast(event.target.value)}
+                  />
+                </Field>
+                <Field
+                  label="Minimum brightness"
+                  htmlFor="v-min"
+                  hint="Lower for dusk or shaded roads."
+                >
+                  <Input
+                    id="v-min"
+                    type="number"
+                    min="0"
+                    max="255"
+                    step="1"
+                    value={vMin}
+                    onChange={(event) => setVMin(event.target.value)}
+                  />
+                </Field>
+                <Field
+                  label="Maximum saturation"
+                  htmlFor="s-max"
+                  hint="Keeps green grass out of the paint mask."
+                >
+                  <Input
+                    id="s-max"
+                    type="number"
+                    min="0"
+                    max="255"
+                    step="1"
+                    value={sMax}
+                    onChange={(event) => setSMax(event.target.value)}
+                  />
+                </Field>
+                <Field
+                  label="Top-edge dash index"
+                  htmlFor="dash-index"
+                  hint="The top edge is placed at the end of this dash."
+                >
+                  <Input
+                    id="dash-index"
+                    type="number"
+                    min="1"
+                    max="20"
+                    step="1"
+                    value={dashIndex}
+                    onChange={(event) => setDashIndex(event.target.value)}
+                  />
+                </Field>
+                <Field
+                  label="Edge inset"
+                  htmlFor="inset"
+                  hint="0 keeps the sides exactly on the inner paint edge."
+                >
+                  <Input
+                    id="inset"
+                    type="number"
+                    min="0"
+                    max="0.25"
+                    step="0.01"
+                    value={inset}
+                    onChange={(event) => setInset(event.target.value)}
+                  />
+                </Field>
+                <Field
+                  label="Max side asymmetry"
+                  htmlFor="max-asym"
+                  hint="Drops a neighbouring lane's line when much wider."
+                >
+                  <Input
+                    id="max-asym"
+                    type="number"
+                    min="1"
+                    max="5"
+                    step="0.1"
+                    value={maxAsym}
+                    onChange={(event) => setMaxAsym(event.target.value)}
+                  />
+                </Field>
               </div>
             </div>
+
             {autoResult && (
-              <>
-                <div
-                  className={`alert ${
+              <div className="space-y-4">
+                <Alert
+                  variant={
                     autoResult.status === "success"
-                      ? "alert-success"
+                      ? "success"
                       : autoResult.status === "low_confidence"
-                        ? "alert-warning"
-                        : "alert-error"
-                  }`}
+                        ? "warning"
+                        : "destructive"
+                  }
                 >
-                  <div>
-                    <strong>
-                      Status: {autoResult.status.replace("_", " ")}
-                      {autoResult.confidence != null &&
-                        ` · confidence ${autoResult.confidence.toFixed(2)}`}
-                    </strong>
+                  <AlertTitle>
+                    Status: {autoResult.status.replace("_", " ")}
+                    {autoResult.confidence != null &&
+                      ` · confidence ${autoResult.confidence.toFixed(2)}`}
+                  </AlertTitle>
+                  <AlertDescription className="space-y-1">
                     {autoResult.reason && <div>{autoResult.reason}</div>}
                     {autoResult.guide && (
                       <div>
@@ -429,15 +484,18 @@ export function HomographyStep({ analysis, onAnalysis, onNext, onError }: Props)
                         {autoResult.guide.y_top ?? "–"}–{autoResult.guide.y_bot ?? "–"}
                       </div>
                     )}
-                  </div>
-                </div>
+                  </AlertDescription>
+                </Alert>
+
                 {autoResult.corners && (
-                  <div>
-                    <div className="section-title">Detected corners (original pixels)</div>
-                    <dl className="kv">
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Detected corners (original pixels)
+                    </div>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
                       {autoResult.corners.map((corner, index) => (
-                        <div key={CORNER_LABELS[index]} style={{ display: "contents" }}>
-                          <dt>{CORNER_LABELS[index]}</dt>
+                        <div key={CORNER_LABELS[index]} className="contents">
+                          <dt className="text-muted-foreground">{CORNER_LABELS[index]}</dt>
                           <dd>
                             ({corner[0].toFixed(1)}, {corner[1].toFixed(1)})
                           </dd>
@@ -446,6 +504,7 @@ export function HomographyStep({ analysis, onAnalysis, onNext, onError }: Props)
                     </dl>
                   </div>
                 )}
+
                 <ImageCard
                   title="Automatic detection review"
                   src={autoResult.preview_url}
@@ -465,56 +524,60 @@ export function HomographyStep({ analysis, onAnalysis, onNext, onError }: Props)
                     subtitle="Check this first if detection misbehaves: is the paint visible?"
                   />
                 )}
+
                 {!autoResult.bev_url && (
-                  <div className="row">
+                  <div className="flex flex-wrap gap-2">
                     {autoResult.corners && (
                       <>
-                        <button
+                        <Button
                           type="button"
-                          className="btn btn-secondary"
+                          variant="secondary"
                           onClick={useAutomaticCorners}
                         >
                           Use these corners in manual mode
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
-                          className="btn btn-primary"
                           onClick={() => runAutomatic(true)}
                           disabled={autoBusy}
                         >
                           Generate anyway (force)
-                        </button>
+                        </Button>
                       </>
                     )}
-                    <button
+                    <Button
                       type="button"
-                      className="btn btn-ghost"
+                      variant="ghost"
                       onClick={() => setMethod("manual")}
                     >
                       Switch to manual selection
-                    </button>
+                    </Button>
                   </div>
                 )}
+
                 {autoResult.bev_url && (
-                  <div className="row between">
-                    <div className="tiny muted">
+                  <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="text-xs text-muted-foreground">
                       Review the corners and images above before continuing.
                     </div>
-                    <button type="button" className="btn btn-primary" onClick={onNext}>
+                    <Button type="button" onClick={onNext}>
                       <IconArrowRight /> Continue to bird's-eye view
-                    </button>
+                    </Button>
                   </div>
                 )}
-              </>
-            )}
-            {!autoResult && (
-              <div className="alert alert-info">
-                Run automatic detection to see the detected lane boundaries and
-                proposed trapezium. If it fails or is uncertain, switch to manual.
               </div>
             )}
-          </div>
-        </div>
+
+            {!autoResult && (
+              <Alert variant="info">
+                <AlertDescription>
+                  Run automatic detection to see the detected lane boundaries and
+                  proposed trapezium. If it fails or is uncertain, switch to manual.
+                </AlertDescription>
+              </Alert>
+            )}
+          </CardContent>
+        </Card>
       )}
     </div>
   );

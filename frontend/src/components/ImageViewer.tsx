@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { cn } from "../lib/utils";
+import { Button } from "./ui/button";
 import { IconDownload, IconReset, IconX, IconZoomIn, IconZoomOut } from "./icons";
 
 interface Props {
@@ -61,40 +63,73 @@ export function ImageViewer({ src, title, onClose }: Props) {
   };
 
   return (
-    <div className="viewer-backdrop" onClick={onClose}>
-      <div className="viewer-head" onClick={(event) => event.stopPropagation()}>
-        <div className="viewer-title">{title}</div>
-        <div className="viewer-tools">
-          <button
+    <div
+      className="fixed inset-0 z-[60] flex flex-col bg-black/95 text-white backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="flex flex-col gap-2 border-b border-white/10 bg-black/60 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-4"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="truncate text-sm font-medium">{title}</div>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button
             type="button"
-            className="btn btn-sm btn-icon"
+            variant="ghost"
+            size="icon-sm"
             title="Zoom out"
+            className="text-white hover:bg-white/15 hover:text-white"
             onClick={() => setScale((value) => Math.max(0.05, value / 1.25))}
           >
             <IconZoomOut />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn btn-sm btn-icon"
+            variant="ghost"
+            size="icon-sm"
             title="Zoom in"
+            className="text-white hover:bg-white/15 hover:text-white"
             onClick={() => setScale((value) => Math.min(20, value * 1.25))}
           >
             <IconZoomIn />
-          </button>
-          <button type="button" className="btn btn-sm" onClick={fit}>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-white hover:bg-white/15 hover:text-white"
+            onClick={fit}
+          >
             <IconReset /> Fit
-          </button>
-          <a className="btn btn-sm" href={src} download target="_blank" rel="noreferrer">
-            <IconDownload /> Download
-          </a>
-          <button type="button" className="btn btn-sm btn-icon" onClick={onClose}>
+          </Button>
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="text-white hover:bg-white/15 hover:text-white"
+          >
+            <a href={src} download target="_blank" rel="noreferrer">
+              <IconDownload /> Download
+            </a>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            title="Close"
+            className="text-white hover:bg-white/15 hover:text-white"
+            onClick={onClose}
+          >
             <IconX />
-          </button>
+          </Button>
         </div>
       </div>
       <div
         ref={stageRef}
-        className={`viewer-stage ${dragging ? "dragging" : ""}`}
+        className={cn(
+          "flex min-h-0 flex-1 items-center justify-center overflow-hidden",
+          dragging ? "cursor-grabbing" : "cursor-grab",
+        )}
         onClick={(event) => event.stopPropagation()}
         onWheel={onWheel}
         onPointerDown={onPointerDown}
@@ -109,6 +144,7 @@ export function ImageViewer({ src, title, onClose }: Props) {
           alt={title}
           draggable={false}
           onLoad={fit}
+          className="max-h-none max-w-none select-none"
           style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
         />
       </div>
