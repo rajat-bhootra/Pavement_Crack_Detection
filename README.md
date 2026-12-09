@@ -54,15 +54,25 @@ The hosted demo is intended for lightweight evaluation. It may have upload/rate 
 
 - Python 3.10+ (3.12 recommended)
 - Node.js 20+ (for frontend dev/build)
-- Git
+- Git and Git LFS (required for the model weights and `datasets/pavement.zip`)
 - Optional: NVIDIA GPU + CUDA-compatible PyTorch for faster inference
 
 ### 1. Clone
 
+Install Git LFS before cloning so the model weights and the 400 MB `datasets/pavement.zip` are fetched as real files (not pointer files):
+
 ```bash
-git clone <your-repo-url>
+# Ubuntu/Debian
+sudo apt-get install git-lfs
+git lfs install
+```
+
+```bash
+git clone https://github.com/rajat-bhootra/Pavement_Crack_Detection.git
 cd Pavement_Crack_Detection
 ```
+
+If you already cloned without Git LFS, run `git lfs pull` inside the repo.
 
 ### 2. Python environment
 
@@ -81,40 +91,52 @@ pip install -e ".[dev]"
 
 GPU note: if you need CUDA, install the correct PyTorch build for your system first, then install the project.
 
-### 3. Download model weights (not stored in git)
+### 3. Model weights (already included)
 
-MobileSAM checkpoint:
+The trained checkpoints and MobileSAM weights are stored in the repository (via Git LFS), so no download step is needed:
 
-```bash
-python scripts/download_models.py --sam
-```
+- `models/mobile_sam.pt`
+- every fine-tuned model at `runs/detect/runs/pavement/<model>/weights/best.pt`
 
-YOLO checkpoint (default model): place the trained `best.pt` at the expected path, or download from a release/model URL.
-
-```bash
-python scripts/download_models.py --yolo-url "<direct-url-to-best.pt>"
-```
-
-Expected default path:
+The default model is:
 
 ```text
 runs/detect/runs/pavement/yolov8n_960_crosscountry90_rigidmix-ft/weights/best.pt
 ```
 
-You can also point to another model with env vars:
+You can point to another trained model with env vars:
 
 ```bash
 export PAVEMENT_DEFAULT_MODEL=yolov8n_960_crosscountry90_rigidmix-ft
 export PAVEMENT_MODEL_DIR=runs/detect/runs/pavement
 ```
 
-### 4. Run backend
+### 4. Restore datasets from the bundled zips
+
+The dataset archives are committed under `datasets/*.zip`. Unzip them in place:
+
+```bash
+cd datasets
+unzip pavement.zip
+unzip new_ds_prepared.zip
+unzip homographed.zip
+unzip campus_dataset.zip
+cd ..
+```
+
+Or run the helper from the repo root, which pulls LFS files and unzips any missing datasets:
+
+```bash
+bash scripts/setup_from_clone.sh
+```
+
+### 5. Run backend
 
 ```bash
 uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### 5. Run frontend
+### 6. Run frontend
 
 In another terminal:
 
@@ -167,9 +189,9 @@ Copy `.env.example` values into your shell/`.env` (or host platform settings):
 
 ## Models and datasets
 
-- **Model weights are not committed** (`*.pt` ignored). Use `scripts/download_models.py` or your own release/model storage.
-- **Datasets/images are not committed** (`datasets/**/images`, `datasets/**/labels`, zips ignored). See `datasets/README.md`.
-- Keep only small metadata/fixtures in git.
+- **Trained model weights are committed via Git LFS** under `runs/detect/runs/pavement/*/weights/best.pt`, plus `models/mobile_sam.pt`.
+- **Dataset archives are committed** as `datasets/*.zip`; `datasets/pavement.zip` is also stored with Git LFS. Restore with `bash scripts/setup_from_clone.sh`. See `datasets/README.md`.
+- `last.pt` checkpoints and generated training plots/logs are not committed; only `best.pt` and small metadata (`args.yaml`, `results.csv`) are kept.
 
 ## Project structure
 

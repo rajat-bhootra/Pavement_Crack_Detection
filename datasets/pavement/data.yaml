@@ -1,4 +1,3 @@
-path: datasets/pavement
 train: images/train
 val: images/val
 

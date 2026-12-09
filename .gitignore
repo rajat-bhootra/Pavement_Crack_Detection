@@ -84,6 +84,7 @@ false_positive_analysis/
 datasets/**/images/
 datasets/**/labels/
 datasets/road data/
+datasets/campus_dataset/
 
 # Keep only the two BEV fixtures needed by integration tests
 datasets/homographed/*

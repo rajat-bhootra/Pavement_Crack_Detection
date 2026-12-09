@@ -1,34 +1,39 @@
 # Datasets
 
-Large dataset images/labels and zip archives are intentionally **not committed** to git.
+The dataset archives are committed under `datasets/*.zip` so a fresh clone can
+restore the same layout that the project uses locally.
 
-## What is kept in git
-- small config/metadata files needed by code (for example `data.yaml` when present)
-- tiny fixture images used by tests/demo (if any)
+- `pavement.zip` (~400 MB) is stored with **Git LFS**.
+- `new_ds_prepared.zip`, `homographed.zip`, and `campus_dataset.zip` are regular
+  git files.
 
-## What is not kept in git
-- `datasets/**/images/`
-- `datasets/**/labels/`
-- dataset archives (`*.zip`)
-- large raw/derived local folders
+## Restore after cloning
 
-This is enforced by `.gitignore`.
-
-## Local setup
-
-1. Download the dataset zip(s) from the project release/storage location you use (GitHub Release asset, Hugging Face dataset, Drive, etc.).
-2. Place zips under `datasets/`.
-3. Unzip into the expected folder name.
-
-Example:
+Install Git LFS first (required for `pavement.zip`), then clone normally. If you
+already cloned without Git LFS, pull the archive:
 
 ```bash
-mkdir -p datasets
-# download your archive to datasets/pavement.zip
-unzip datasets/pavement.zip -d datasets/
+git lfs pull
 ```
 
-## Expected layout (example)
+Unzip the archives in place:
+
+```bash
+cd datasets
+unzip pavement.zip
+unzip new_ds_prepared.zip
+unzip homographed.zip
+unzip campus_dataset.zip
+cd ..
+```
+
+Or run the helper from the repo root:
+
+```bash
+bash scripts/setup_from_clone.sh
+```
+
+## Expected layout
 
 ```text
 datasets/
@@ -38,9 +43,24 @@ datasets/
     images/val/
     labels/train/
     labels/val/
+  new_ds_prepared/
+    data.yaml
+    images/train/
+    images/val/
+    labels/train/
+    labels/val/
+  homographed/
+    *.jpg
+  campus_dataset/
+    *.jpeg
 ```
 
 ## Notes
-- Keep personally collected/private images private unless you have permission to publish them.
-- For public demos, use only sample images you are allowed to share.
-- Training scripts in `scripts/` expect prepared YOLO-format datasets; adjust `data=` paths as needed.
+
+- Each `data.yaml` omits `path`, so Ultralytics resolves the dataset root from
+  the YAML file's own directory. This makes the datasets portable after cloning
+  and unzipping anywhere.
+- Extract to `datasets/` (the archives contain their own top-level folder, e.g.
+  `pavement/`), not into a nested `datasets/datasets/` directory.
+- `last.pt` checkpoints and generated training plots/logs are not committed.
+- Use only road images and datasets you have the rights to share.

@@ -1,4 +1,3 @@
-path: /home/rajatb/Pavement_Crack_Detection/datasets/new_ds_prepared
 train: images/train
 val: images/val
 
