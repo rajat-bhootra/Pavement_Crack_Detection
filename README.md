@@ -9,9 +9,13 @@ The intended way to use this project is to **clone the repository and run it
 locally**. Trained model weights and dataset archives are stored in the repository
 (via Git LFS), so a fresh clone is self-contained.
 
-## Quick start (Linux/macOS)
+Supported platforms: **Linux, macOS, and Windows**. On Windows, PowerShell works
+without WSL; Git Bash or WSL is only needed for the optional Bash helper and
+training scripts.
 
-> Windows: use **WSL2 (Ubuntu)** and run the same commands.
+## Quick start
+
+### Linux / macOS
 
 ```bash
 # 1. System tools (Ubuntu/Debian)
@@ -48,14 +52,62 @@ npm run dev
 
 Open **http://localhost:5173**.
 
-For a single-server run (frontend built once and served by FastAPI):
+### Windows (PowerShell)
+
+Install the tools first (see [Requirements](#requirements)), then:
+
+```powershell
+# 1. Clone with Git LFS enabled
+git lfs install
+git clone https://github.com/rajat-bhootra/Pavement_Crack_Detection.git
+cd Pavement_Crack_Detection
+git lfs pull
+
+# 2. Unzip the bundled datasets (Expand-Archive is built into PowerShell)
+Expand-Archive -Path datasets\pavement.zip -DestinationPath datasets -Force
+Expand-Archive -Path datasets\new_ds_prepared.zip -DestinationPath datasets -Force
+Expand-Archive -Path datasets\homographed.zip -DestinationPath datasets -Force
+Expand-Archive -Path datasets\campus_dataset.zip -DestinationPath datasets -Force
+
+# 3. Python environment
+python -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+
+# 4. Terminal A: backend
+uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
+
+# 5. Terminal B: frontend
+cd frontend
+npm ci
+npm run dev
+```
+
+Open **http://localhost:5173**.
+
+### Single-server run (optional)
+
+Linux / macOS:
 
 ```bash
 cd frontend && npm ci && npm run build && cd ..
 uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 ```
 
-Open **http://localhost:8000**.
+Windows PowerShell (run each line; `&&` is not available in Windows PowerShell 5.1):
+
+```powershell
+cd frontend
+npm ci
+npm run build
+cd ..
+uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+```
+
+Open **http://localhost:8000**. FastAPI serves `frontend/dist` automatically when
+it exists.
 
 ## What it does
 
@@ -87,8 +139,8 @@ Road image
 | Git LFS | any recent | required to download model weights and `datasets/pavement.zip` |
 | Python | 3.10–3.12 (3.12 recommended) | backend + CV pipeline |
 | Node.js + npm | 20+ | frontend build/dev server |
-| unzip | any | restore bundled datasets |
-| libgl1 / libglib2.0-0 | system | OpenCV runtime (Linux) |
+| unzip or `Expand-Archive` | any | restore bundled datasets (PowerShell includes `Expand-Archive`) |
+| libgl1 / libglib2.0-0 | system | OpenCV runtime (Linux only) |
 
 Disk: allow ~2–3 GB (Python environment, models, extracted datasets).
 RAM: 2 GB+ for CPU inference. An NVIDIA GPU is optional and only speeds things up.
@@ -106,15 +158,58 @@ curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 sudo apt-get install -y nodejs
 ```
 
+**Fedora**
+
+```bash
+sudo dnf install -y git git-lfs python3 python3-pip unzip mesa-libGL glib2 nodejs npm
+```
+
+If your Fedora release ships Node.js older than 20, use the
+[NodeSource setup script](https://github.com/nodesource/distributions) as shown
+for Ubuntu above.
+
+**Arch Linux**
+
+```bash
+sudo pacman -S --needed git git-lfs python python-pip unzip mesa glib2 nodejs npm
+```
+
+**Other Linux distributions**
+
+Install the equivalents of: `git`, `git-lfs`, `python3` + `python3-venv` + `pip`,
+`unzip`, the OpenGL/GLib runtime (`libGL.so.1`, `libglib-2.0.so.0`), and Node.js 20+.
+
 **macOS (Homebrew)**
 
 ```bash
 brew install git git-lfs python node unzip
 ```
 
-**Windows**
+**Windows (PowerShell)**
 
-Install WSL2 with Ubuntu, then run the Ubuntu commands above inside WSL.
+Windows 10/11 with PowerShell works without WSL. Install the tools with `winget`
+(or download the installers manually):
+
+```powershell
+winget install --id Git.Git -e --source winget
+winget install --id GitHub.GitLFS -e --source winget
+winget install --id Python.Python.3.12 -e --source winget
+winget install --id OpenJS.NodeJS.LTS -e --source winget
+```
+
+Close and reopen PowerShell so the new tools are on `PATH`, then verify:
+
+```powershell
+git --version
+git lfs version
+python --version
+node --version
+npm --version
+```
+
+`Expand-Archive` is built into PowerShell, so a separate `unzip` install is not
+required. WSL2 is only needed if you want to run the optional Bash helper and
+training scripts; Git Bash also works for those.
 
 ## Step-by-step setup
 
@@ -143,6 +238,8 @@ git lfs pull
 
 ### 3. Restore datasets
 
+Linux / macOS / Git Bash / WSL:
+
 ```bash
 bash scripts/setup_from_clone.sh
 ```
@@ -159,10 +256,22 @@ unzip campus_dataset.zip
 cd ..
 ```
 
+Windows PowerShell equivalent (no `unzip.exe` needed):
+
+```powershell
+git lfs pull
+Expand-Archive -Path datasets\pavement.zip -DestinationPath datasets -Force
+Expand-Archive -Path datasets\new_ds_prepared.zip -DestinationPath datasets -Force
+Expand-Archive -Path datasets\homographed.zip -DestinationPath datasets -Force
+Expand-Archive -Path datasets\campus_dataset.zip -DestinationPath datasets -Force
+```
+
 The archives extract to `datasets/<name>/`. Do **not** unzip into a nested
 `datasets/datasets/` directory.
 
 ### 4. Create the Python environment
+
+Linux / macOS:
 
 ```bash
 python3 -m venv .venv
@@ -170,6 +279,19 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
 ```
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+```
+
+In `cmd.exe`, activate with `.venv\Scripts\activate.bat`. In Git Bash on Windows,
+use `source .venv/Scripts/activate`.
 
 This installs FastAPI, PyTorch, Ultralytics (YOLOv8), OpenCV, and MobileSAM.
 It needs internet access and may take several minutes.
@@ -181,7 +303,8 @@ GPU (optional): install the CUDA build of PyTorch for your driver **before**
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 ```
 
-CPU-only (Linux): to avoid downloading large CUDA wheels, install CPU wheels first:
+CPU-only (Linux / Windows): to avoid downloading large CUDA wheels, install CPU
+wheels first:
 
 ```bash
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
@@ -202,23 +325,40 @@ runs/detect/runs/pavement/yolov8n_960_crosscountry90_rigidmix-ft/weights/best.pt
 ```
 
 To use another trained model, set environment variables before starting the
-backend:
+backend.
+
+Linux / macOS:
 
 ```bash
 export PAVEMENT_DEFAULT_MODEL=yolov8n_960_crosscountry90_rigidmix-ft
 export PAVEMENT_MODEL_DIR=runs/detect/runs/pavement
 ```
 
+Windows PowerShell:
+
+```powershell
+$env:PAVEMENT_DEFAULT_MODEL = "yolov8n_960_crosscountry90_rigidmix-ft"
+$env:PAVEMENT_MODEL_DIR = "runs/detect/runs/pavement"
+```
+
 ### 6. Run the backend
+
+All platforms:
 
 ```bash
 uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Verify it is healthy:
+Verify it is healthy (Linux / macOS):
 
 ```bash
 curl -s http://127.0.0.1:8000/api/health | python3 -m json.tool
+```
+
+Verify it is healthy (Windows PowerShell):
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/health | ConvertTo-Json -Depth 5
 ```
 
 Look for `"status": "ok"`, `"checkpoint_present": true`, and at least one model
@@ -226,7 +366,7 @@ with `"has_checkpoint": true`.
 
 ### 7. Run the frontend (development)
 
-In a second terminal:
+In a second terminal (same commands on all platforms):
 
 ```bash
 cd frontend
@@ -239,7 +379,19 @@ to `http://127.0.0.1:8000`.
 
 ### 8. Production-style single server (optional)
 
+Linux / macOS:
+
 ```bash
+cd frontend
+npm ci
+npm run build
+cd ..
+uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+```
+
+Windows PowerShell:
+
+```powershell
 cd frontend
 npm ci
 npm run build
@@ -265,6 +417,8 @@ backend process running for subsequent requests.
 
 ## Verify files after cloning
 
+Linux / macOS:
+
 ```bash
 # Large files should be real sizes, not ~130-byte pointers
 ls -lh models/mobile_sam.pt
@@ -273,6 +427,19 @@ ls -lh runs/detect/runs/pavement/yolov8n_960_crosscountry90_rigidmix-ft/weights/
 
 # List LFS-managed files
 git lfs ls-files | head
+```
+
+Windows PowerShell:
+
+```powershell
+$files = @(
+  "models\mobile_sam.pt",
+  "datasets\pavement.zip",
+  "runs\detect\runs\pavement\yolov8n_960_crosscountry90_rigidmix-ft\weights\best.pt"
+)
+Get-Item $files | Select-Object FullName, Length
+
+git lfs ls-files | Select-Object -First 10
 ```
 
 If any file is only a few hundred bytes, Git LFS did not fetch it. Run:
@@ -284,13 +451,45 @@ git lfs pull
 
 ## Configuration
 
-The backend reads plain environment variables. `.env.example` is a template; uvicorn
-does **not** load it automatically. Export variables in your shell or load them:
+The backend reads plain environment variables. `.env.example` is a template;
+uvicorn does **not** load it automatically. Copy it first:
+
+```bash
+cp .env.example .env        # Linux / macOS / Git Bash
+```
+
+```powershell
+Copy-Item .env.example .env  # Windows PowerShell
+```
+
+Then load it.
+
+Linux / macOS:
 
 ```bash
 set -a
 source .env
 set +a
+```
+
+Windows PowerShell:
+
+```powershell
+Get-Content .env | ForEach-Object {
+  if ($_ -match '^\s*([^#][^=]+?)\s*=\s*(.*)$') {
+    [Environment]::SetEnvironmentVariable($matches[1].Trim(), $matches[2].Trim(), "Process")
+  }
+}
+```
+
+Or set individual variables directly:
+
+```bash
+export PAVEMENT_DEVICE=cpu
+```
+
+```powershell
+$env:PAVEMENT_DEVICE = "cpu"
 ```
 
 | Variable | Default | Purpose |
@@ -312,14 +511,19 @@ set +a
 | `git-lfs: command not found` | install Git LFS, then `git lfs install` |
 | Model files or `pavement.zip` are ~130 bytes | `git lfs install && git lfs pull` |
 | `ERROR: Unable to find git` during `pip install` | install Git; `mobile_sam` is installed from a git URL |
-| `ImportError: libGL.so.1` | `sudo apt-get install libgl1` |
+| `ImportError: libGL.so.1` (Linux) | `sudo apt-get install libgl1` (or `mesa-libGL` / `mesa`) |
 | `ModuleNotFoundError: mobile_sam` | activate the venv and rerun `pip install -e .` with internet access |
-| `npm: command not found` | install Node.js 20+ |
-| `Address already in use` on port 8000 | stop the old server or use the built-in single-server mode on another port |
+| `npm: command not found` | install Node.js 20+ and reopen the terminal |
+| `Address already in use` on port 8000 | stop the old server or set another port with `--port` |
 | Model list is empty / `checkpoint_missing` | run `git lfs pull`; confirm `PAVEMENT_DEFAULT_MODEL` matches a folder under `runs/detect/runs/pavement/` |
-| Dataset not found | run `bash scripts/setup_from_clone.sh` |
+| Dataset not found | run `bash scripts/setup_from_clone.sh`, or unzip with `Expand-Archive` on Windows |
 | CUDA out of memory | set `PAVEMENT_DEVICE=cpu` or lower the inference size in Settings |
 | Very slow inference | expected on CPU; a CUDA GPU or smaller `imgsz` helps |
+| `Activate.ps1 cannot be loaded because running scripts is disabled` | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, then activate again |
+| `unzip` is not recognized (Windows) | use `Expand-Archive -Path <zip> -DestinationPath datasets -Force` |
+| `bash` is not recognized (Windows) | use the PowerShell commands above; `.sh` scripts need Git Bash or WSL |
+| `&&` is not supported (Windows PowerShell 5.1) | run each command on its own line, or use PowerShell 7+ |
+| `python` or `npm` not found right after install (Windows) | close and reopen PowerShell so `PATH` refreshes |
 
 ## What is stored with Git LFS
 
@@ -368,7 +572,8 @@ FastAPI also exposes interactive docs at `http://localhost:8000/docs`.
 - Trained weights are committed via Git LFS at
   `runs/detect/runs/pavement/*/weights/best.pt`, plus `models/mobile_sam.pt`.
 - Dataset archives are committed as `datasets/*.zip`; `datasets/pavement.zip` is
-  also on Git LFS. Restore with `bash scripts/setup_from_clone.sh`.
+  also on Git LFS. Restore with `bash scripts/setup_from_clone.sh` (Linux/macOS) or
+  `Expand-Archive` (Windows PowerShell).
 - `last.pt` checkpoints and generated training plots/logs are not committed; only
   `best.pt` and small metadata (`args.yaml`, `results.csv`) are kept.
 - Each `data.yaml` omits `path`, so Ultralytics resolves the dataset root from the
@@ -389,11 +594,21 @@ bash scripts/train_rigid_finetune_all.sh
 bash scripts/evaluate_rigid_finetune_all.sh
 ```
 
+These scripts are Bash-only. On Windows, run them from Git Bash or WSL.
+
 ## Development checks
 
 ```bash
 pytest backend/tests -q
 cd frontend && npm run build
+```
+
+On Windows PowerShell 5.1, run the commands separately (`&&` is not supported):
+
+```powershell
+pytest backend/tests -q
+cd frontend
+npm run build
 ```
 
 ## Important limitations
