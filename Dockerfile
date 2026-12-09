@@ -21,6 +21,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 \
     libglib2.0-0 \
+    git \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -m -u 1000 user
 
@@ -33,11 +34,13 @@ COPY --chown=user models/.gitkeep ./models/.gitkeep
 COPY --chown=user datasets/.gitkeep ./datasets/.gitkeep
 COPY --chown=user datasets/samples/.gitkeep ./datasets/samples/.gitkeep
 
-RUN pip install --upgrade pip && pip install .
+RUN pip install --upgrade pip \
+ && pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision \
+ && pip install .
 
 COPY --chown=user --from=frontend /app/frontend/dist ./frontend/dist
 
-RUN mkdir -p /data && chown user:user /data
+RUN mkdir -p /app/runs /data && chown user:user /app/runs /data
 ENV HOME=/home/user \
     PAVEMENT_DATA_DIR=/data
 

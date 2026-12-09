@@ -1,3 +1,9 @@
+---
+title: Pavement AI
+sdk: docker
+app_port: 8000
+pinned: false
+---
 # Pavement AI — Crack Detection, Segmentation & Measurement
 
 Pavement AI is a local-first web app and CV pipeline for road-surface inspection. It takes a road image, rectifies the road plane into a bird’s-eye view (BEV), detects pavement distress with YOLOv8, segments each detection with MobileSAM, and estimates physical measurements when calibration is provided.
