@@ -341,7 +341,7 @@ frontend/                   React + Vite + Tailwind/shadcn UI
 crack_analysis/             Core CV pipeline (YOLO/SAM/measurement/reporting)
 src/automatic_homography_tool/  Automatic lane homography
 scripts/                    Training/evaluation/setup helpers
-docs/                       Deployment and project docs
+docs/                       Reference docs and legacy requirements
 models/                     MobileSAM checkpoint (Git LFS)
 runs/detect/runs/pavement/  Trained YOLO models + metadata (weights via Git LFS)
 datasets/                   Dataset archives (zips) and restored data

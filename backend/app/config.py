@@ -48,7 +48,6 @@ MIN_QUADRILATERAL_AREA_RATIO = 0.01
 AUTOMATIC_CONFIDENCE_THRESHOLD = 0.55
 
 RETENTION_DAYS = int(os.environ.get("PAVEMENT_RETENTION_DAYS", "30"))
-PUBLIC_DEMO_MODE = os.environ.get("PAVEMENT_PUBLIC_DEMO", "").lower() in {"1", "true", "yes"}
 CORS_ORIGINS = [o.strip() for o in os.environ.get("PAVEMENT_CORS_ORIGINS", "").split(",") if o.strip()]
 
 # Reuse the proven crack_analysis settings (mask selection, measurement).
@@ -82,7 +81,6 @@ class RuntimeSettings:
     output_height: int = DEFAULT_OUTPUT_HEIGHT
     max_upload_bytes: int = MAX_UPLOAD_BYTES
     retention_days: int = RETENTION_DAYS
-    public_demo_mode: bool = PUBLIC_DEMO_MODE
     extra: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -96,7 +94,6 @@ class RuntimeSettings:
             "output_height": self.output_height,
             "max_upload_bytes": self.max_upload_bytes,
             "retention_days": self.retention_days,
-            "public_demo_mode": self.public_demo_mode,
         }
 
 

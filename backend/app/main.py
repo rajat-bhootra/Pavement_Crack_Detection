@@ -47,7 +47,6 @@ async def lifespan(app: FastAPI):
     print(f"  CUDA available: {device['cuda_available']}")
     print(f"  Default YOLO model: {runtime.default_model}")
     print(f"  MobileSAM checkpoint present: {sam['checkpoint_present']}")
-    print(f"  Public demo mode: {runtime.public_demo_mode}")
     if removed:
         print(f"  Removed {removed} expired analyses")
     print("=" * 70)
